@@ -2,7 +2,7 @@
 
 依據朱邦復先生《倉頡輸入法與中文字形產生器》、1992 年原版小字庫 **`SCG.EXE`** 與 **`fontdata2010-new.zip`**（見 [`book/README.md`](book/README.md) 原始連結）實作的參數化向量字形產生器，收錄**三套完整五體 TrueType 字體（共 15 個 `.ttf` 檔，內部字型名稱彼此獨立，可同時安裝不衝突）**：
 
-1. **`fontdata2010` 128×128 向量版（`CBF-2010-*.ttf`，18,733 字形／套）**：以 JWasm 組譯朱邦復 `fontdata2010-new.zip` 的 16 位元 80186 核心（`MODINIT + MOD2 + MODVEC + MODXY`），透過自製 OMF 連結器（[`src/link_omf.py`](src/link_omf.py)）與 80186 模擬器（[`src/cg2010_emu.c`](src/cg2010_emu.c)）搭配指令映射器（[`src/translate_scg_to_2010.py`](src/translate_scg_to_2010.py)），於 `ALLCON`（`CALL DI`）攔截 **11 類語意向量筆畫**（橫、直、撇、捺、點、提、豎鉤、豎彎鉤、斜鉤、斜線、乙形弧），以 **128×128 高解析骨架**覆蓋 **18,617 個繁體漢字（100.00% Big5 13,051 字）** 與 94 個原版 ASCII 字形。
+1. **`fontdata2010` 128×128 向量版（`CBF-2010-*.ttf`，18,733 字形／套）**：以 JWasm 組譯朱邦復 `fontdata2010-new.zip` 的 16 位元 80186 核心（`MODINIT + MOD2 + MODVEC + MODXY`），透過自製 OMF 連結器（[`src/link_omf.py`](src/link_omf.py)）與 80186 模擬器（[`src/cg2010_emu.c`](src/cg2010_emu.c)）於 `ALLCON` 攔截 **11 類 128×128 語意向量筆畫**，並對照《文傳字庫使用手冊》（`CgPDF.pdf` 128×128 官方樣張）、`ebookasm.zip`（`WIC.ASM` 31,726 字文傳內碼表）與 `PTN241H.udf` 24×24 原版點陣完成校正：修正 `CKSI0F` 吃掉 `0x0F` 點指令（修復 4,664 字）、導入原生 `TS0C02` 心形與圓弧臥鉤、優化 `囗` 全包圍字框留白（國、圓、圖、團、園、圍）與局部平行筆畫防重疊（龍、龜、鬱），覆蓋 **18,617 個繁體漢字（100.00% Big5 13,051 字）** 與 94 個原版 ASCII 字形。
 2. **原版 `SCG.EXE` 向量版（`CBF-SCG-*.ttf`，18,733 字形／套）**：透過自製 16 位元 8086 模擬器（[`src/scg_extract.c`](src/scg_extract.c)）直接執行朱邦復 1992 年 `SCG.EXE`，攔截 `MO24` 核心全部 18 個 `CALL CHANGA` 向量筆畫入口（24×24 網格），覆蓋 **18,617 個繁體漢字（100.00% Big5）** 與 94 個修正版 `ASCC` ASCII 字形。
 3. **第一版 GlyphWiki 骨架版（`CBF-*.ttf`，21,331 字形／套）**：保留第一版以 GlyphWiki 階層構件骨架搭配原書「起、承、轉、合」筆形引擎編譯之完整 Unicode 基本漢字（`U+4E00–U+9FFF` 20,992 字）字體。
 

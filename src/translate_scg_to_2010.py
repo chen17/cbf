@@ -15,6 +15,10 @@ def pt(x, y):
     return (clamp_x(x) << 4) | clamp(y)
 
 def emit_op(out, op, x1, y1, x2, y2):
+    # Isolate every translated MOD2 macro opcode with a single 0x00 separator so no preceding
+    # opcode (CKSI0E/CKSI0F/BBINST+1) can ever swallow or corrupt the next opcode!
+    if out and out[-1] != 0x00:
+        out.append(0x00)
     out.append(op)
     out.append(pt(x1, y1))
     out.append(pt(x2, y2))

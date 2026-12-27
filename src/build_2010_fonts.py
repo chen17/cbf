@@ -33,7 +33,8 @@ from cbf_core import STYLES as SCG_STYLES, Stroke, StyleSpec
 from cbf_strokes import generate_glyph_contours
 
 
-# Distinct internal names so all three editions (CBF, CBF-SCG, CBF-2010) coexist cleanly
+# Distinct internal names so all three editions (CBF, CBF-SCG, CBF-2010) coexist cleanly.
+# Stroke weights calibrated against Chu Bong-Foo's official 128x128 specimens in CgPDF.pdf (pp. 44-47).
 STYLES_2010: Dict[str, StyleSpec] = {
     "ming": StyleSpec(
         key="ming",
@@ -45,8 +46,8 @@ STYLES_2010: Dict[str, StyleSpec] = {
         b6_four_phase=False,
         b5_frame_mod=False,
         b4_round_brush=False,
-        w_vert=7.5,
-        w_horiz=2.75,
+        w_vert=6.2,
+        w_horiz=2.35,
         x_scale=1.0,
         y_scale=1.0,
         h_tilt_deg=0.0,
@@ -61,8 +62,8 @@ STYLES_2010: Dict[str, StyleSpec] = {
         b6_four_phase=False,
         b5_frame_mod=False,
         b4_round_brush=False,
-        w_vert=7.4,
-        w_horiz=6.55,
+        w_vert=5.8,
+        w_horiz=5.1,
         x_scale=1.0,
         y_scale=1.0,
         h_tilt_deg=0.0,
@@ -77,8 +78,8 @@ STYLES_2010: Dict[str, StyleSpec] = {
         b6_four_phase=False,
         b5_frame_mod=False,
         b4_round_brush=True,
-        w_vert=7.15,
-        w_horiz=6.45,
+        w_vert=5.65,
+        w_horiz=5.0,
         x_scale=1.0,
         y_scale=1.0,
         h_tilt_deg=0.0,
@@ -93,8 +94,8 @@ STYLES_2010: Dict[str, StyleSpec] = {
         b6_four_phase=True,
         b5_frame_mod=True,
         b4_round_brush=False,
-        w_vert=7.0,
-        w_horiz=4.85,
+        w_vert=5.8,
+        w_horiz=4.15,
         x_scale=0.98,
         y_scale=1.0,
         h_tilt_deg=4.2,
@@ -109,8 +110,8 @@ STYLES_2010: Dict[str, StyleSpec] = {
         b6_four_phase=True,
         b5_frame_mod=True,
         b4_round_brush=True,
-        w_vert=7.4,
-        w_horiz=6.45,
+        w_vert=6.1,
+        w_horiz=5.15,
         x_scale=1.06,
         y_scale=0.83,
         h_tilt_deg=0.0,
@@ -147,9 +148,10 @@ def decode_cg2010_strokes(raw_vecs: List[List[int]]) -> List[Stroke]:
     """
     strokes: List[Stroke] = []
 
-    # Pre-scan horizontal spans (fid=1) for automatic box-corner tagging on verticals
+    # Pre-scan horizontal/vertical spans and dot positions (for box corners & 心 臥鉤 detection)
     h_spans: List[Tuple[float, float, float]] = []
     v_spans: List[Tuple[float, float, float]] = []
+    dot_pts: List[Tuple[float, float]] = []
     for rec in raw_vecs:
         fid, x1, y1, x2, y2, ang, par = rec
         if fid == 1:
@@ -160,6 +162,16 @@ def decode_cg2010_strokes(raw_vecs: List[List[int]]) -> List[Stroke]:
             yt, yb = (y1, y2) if y1 <= y2 else (y2, y1)
             if yb - yt >= 3:
                 v_spans.append((float(x1), float(yt), float(yb)))
+        elif fid == 5:
+            dot_pts.append((0.5 * (x1 + x2), 0.5 * (y1 + y2)))
+
+    def _is_heart_wogou(vx: float, yt: float, xr: float, yb: float) -> bool:
+        """Detect 心 / 心-bottom 臥鉤 (flanked by dots, starting mid-left, sweeping right)."""
+        if vx < 20.0 or vx > 62.0 or (xr - vx) < 32.0 or yb < 85.0:
+            return False
+        has_left_dot = any(dx < vx + 2.0 and dy >= yt - 15.0 for dx, dy in dot_pts)
+        has_right_dot = any(dx > xr - 28.0 and dy <= yb - 12.0 for dx, dy in dot_pts)
+        return has_left_dot and has_right_dot
 
     def _find_corner_a1(vx: float, vy: float) -> int:
         for xl, xr, hy in h_spans:
@@ -219,11 +231,23 @@ def decode_cg2010_strokes(raw_vecs: List[List[int]]) -> List[Stroke]:
                     xr = max(float(nx1) + 10.0, float(nx2))
                     yb_u = max(yb, float(max(ny1, ny2)))
                     a1 = _find_corner_a1(fx1, yt)
-                    strokes.append(Stroke(
-                        stype=3, a1=a1, a2=5, a1_opt=0, a2_opt=0,
-                        pts=[(_sx120(fx1), _sy120(yt)), (_sx120(fx1), _sy120(yb_u)), (_sx120(xr), _sy120(yb_u))],
-                        kind="bend",
-                    ))
+                    if _is_heart_wogou(fx1, yt, xr, yb_u):
+                        # Graceful sweeping crescent 臥鉤 (心/必/思/忘/感/愛) instead of rigid 90-deg |_!
+                        sx0, sy0 = _sx120(fx1), _sy120(yt)
+                        sx2, sy2 = _sx120(xr), _sy120(yb_u)
+                        cx = sx0 + (sx2 - sx0) * 0.16
+                        cy = sy2 + 2.0
+                        strokes.append(Stroke(
+                            stype=2, a1=0, a2=5, a1_opt=0, a2_opt=0,
+                            pts=[(sx0, sy0), (cx, cy), (sx2, sy2)],
+                            kind="curve",
+                        ))
+                    else:
+                        strokes.append(Stroke(
+                            stype=3, a1=a1, a2=5, a1_opt=0, a2_opt=0,
+                            pts=[(_sx120(fx1), _sy120(yt)), (_sx120(fx1), _sy120(yb_u)), (_sx120(xr), _sy120(yb_u))],
+                            kind="bend",
+                        ))
                     i += 2
                     continue
             if yb - yt >= 2.0:
@@ -401,6 +425,95 @@ def decode_cg2010_strokes(raw_vecs: List[List[int]]) -> List[Stroke]:
 
         i += 1
 
+    return _refine_2010_proportions(strokes)
+
+
+def _refine_2010_proportions(strokes: List[Stroke]) -> List[Stroke]:
+    """
+    Optical layout refinement grounded in PTN241H.udf & CgPDF.pdf (128x128 specimens):
+      1) Outer 囗 enclosure (國/圓/園/圖/團/圍/因/回): widen outer frame slightly and
+         ensure clean optical margin around inner strokes so they never collide with 囗.
+      2) Tightly packed horizontal trios (e.g. 龍 right-hand 3 bars only ~12 units apart):
+         gently spread the middle/outer bars by 2-3 units so counters stay crisp and open.
+    """
+    if len(strokes) < 6:
+        return strokes
+
+    # 1) Detect full outer 囗 enclosure (2 tall verticals + 2 wide horizontals)
+    left_v = right_v = top_h = bot_h = None
+    for idx, s in enumerate(strokes):
+        if len(s.pts) != 2:
+            continue
+        (x0, y0), (x1, y1) = s.pts
+        if s.kind == "shu" and abs(y1 - y0) >= 145.0:
+            xm = 0.5 * (x0 + x1)
+            if xm <= 42.0 and left_v is None:
+                left_v = idx
+            elif xm >= 158.0 and right_v is None:
+                right_v = idx
+        elif s.kind == "heng" and abs(x1 - x0) >= 120.0:
+            ym = 0.5 * (y0 + y1)
+            if ym <= 36.0 and top_h is None:
+                top_h = idx
+            elif ym >= 164.0 and bot_h is None:
+                bot_h = idx
+
+    if None not in (left_v, right_v, top_h, bot_h):
+        frame_idxs = {left_v, right_v, top_h, bot_h}
+        inner_idxs = [k for k in range(len(strokes)) if k not in frame_idxs]
+        if len(inner_idxs) >= 2:
+            # Check that all inner strokes lie strictly inside or near the box
+            ox0 = strokes[left_v].pts[0][0]
+            ox1 = strokes[right_v].pts[0][0]
+            oy0 = strokes[top_h].pts[0][1]
+            oy1 = strokes[bot_h].pts[0][1]
+            ix_min = min(pt[0] for k in inner_idxs for pt in strokes[k].pts)
+            ix_max = max(pt[0] for k in inner_idxs for pt in strokes[k].pts)
+            iy_min = min(pt[1] for k in inner_idxs for pt in strokes[k].pts)
+            iy_max = max(pt[1] for k in inner_idxs for pt in strokes[k].pts)
+            if ix_min >= ox0 - 4.0 and ix_max <= ox1 + 4.0 and iy_min >= oy0 - 4.0 and iy_max <= oy1 + 4.0:
+                # Expand outer 囗 cleanly to [18..182, 14..186] (matching PTN241H col 2..22!)
+                nx0, nx1, ny0, ny1 = 18.0, 182.0, 16.0, 184.0
+                strokes[left_v].pts = [(nx0, 12.0), (nx0, 188.0)]
+                strokes[right_v].pts = [(nx1, 12.0), (nx1, 188.0)]
+                strokes[top_h].pts = [(nx0, ny0), (nx1, ny0)]
+                strokes[bot_h].pts = [(nx0, ny1), (nx1, ny1)]
+                # Gently center & inset inner component into [42..158, 34..166] for clean breathing room
+                tx0, tx1, ty0, ty1 = 42.0, 158.0, 34.0, 166.0
+                iw = max(1.0, ix_max - ix_min)
+                ih = max(1.0, iy_max - iy_min)
+                sx = min(1.0, (tx1 - tx0) / iw)
+                sy = min(1.0, (ty1 - ty0) / ih)
+                icx, icy = 0.5 * (ix_min + ix_max), 0.5 * (iy_min + iy_max)
+                tcx, tcy = 100.0, 100.0
+                for k in inner_idxs:
+                    strokes[k].pts = [
+                        (tcx + (x - icx) * sx, tcy + (y - icy) * sy)
+                        for x, y in strokes[k].pts
+                    ]
+
+    # 2) Gently separate any 3+ identically aligned horizontal bars packed within < 14 units (e.g. 龍 right bars)
+    by_span: Dict[Tuple[int, int], List[int]] = {}
+    for idx, s in enumerate(strokes):
+        if s.kind == "heng" and len(s.pts) == 2:
+            key = (int(round(s.pts[0][0] / 8.0)), int(round(s.pts[1][0] / 8.0)))
+            by_span.setdefault(key, []).append(idx)
+    for idxs in by_span.values():
+        if len(idxs) >= 3:
+            idxs.sort(key=lambda k: strokes[k].pts[0][1])
+            ys = [strokes[k].pts[0][1] for k in idxs]
+            dys = [ys[j + 1] - ys[j] for j in range(len(ys) - 1)]
+            # Only spread when the ENTIRE stack is tightly fused (e.g. 龍 right 3 bars: dys ~ 12,12),
+            # never mix separate stacked boxes like 口 + 貝 in 圓!
+            if min(dys) >= 4.0 and max(dys) < 15.5:
+                ymid = 0.5 * (ys[0] + ys[-1])
+                target_step = min(16.5, (ys[-1] - ys[0]) / (len(ys) - 1) + 3.0)
+                n_b = len(ys)
+                for j, k in enumerate(idxs):
+                    ny = ymid + (j - 0.5 * (n_b - 1)) * target_step
+                    ny = max(14.0, min(186.0, ny))
+                    strokes[k].pts = [(strokes[k].pts[0][0], ny), (strokes[k].pts[1][0], ny)]
+
     return strokes
 
 
@@ -442,7 +555,7 @@ def _worker_build_batch(cps: List[int]) -> List[Tuple[int, List[List[Tuple[int, 
             adv = 1000
         else:
             strokes = _G_DB.get_char_strokes(cp)
-            contours = generate_glyph_contours(strokes, _G_STYLE, is_cjk=True, is_ascii=False)
+            contours = generate_glyph_contours(strokes, _G_STYLE, is_cjk=True, is_ascii=False, anti_collide=True)
             adv = 1000
         results.append((cp, contours, adv))
     return results
@@ -565,7 +678,7 @@ def build_single_font(
 
 
 SAMPLE_TEXT = (
-    "永明黑圓楷隸國龍倉頡書道風水木火土心戈也一二三大口女田男思電畫車重公厶"
+    "永明黑圓楷隸國龍倉頡書道風水木火土心戈也必思忘感愛圖團園圍江池我少不叉夕一二三大口女田男電畫車重公厶"
     "鬼面日曰學體產起中華文字基因產生器輸入法橫直撇捺鉤點磔起承轉合羘廣久"
     "鬱龜鸞齉鳳麟鶴鑿矗鑫森淼焱垚皮圣豸椔巴分才乙几七九"
     "！：，。「」『』（ ）—…《》、？；"

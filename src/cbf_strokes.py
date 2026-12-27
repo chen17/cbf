@@ -1065,6 +1065,62 @@ def _clean_and_orient_contour(contour: Contour, x_offset: float = 0.0) -> List[T
     return cleaned
 
 
+def _compute_local_gap_scales(strokes: List[Stroke], base_wH: float, base_wV: float) -> Tuple[float, float]:
+    """Measure tightest parallel horizontal and vertical counter gaps to prevent dense strokes from merging."""
+    hengs = []
+    shus = []
+    for s in strokes:
+        if len(s.pts) < 2:
+            continue
+        p0, pe = s.pts[0], s.pts[-1]
+        if s.kind == "heng":
+            xl, xr = (p0[0], pe[0]) if p0[0] <= pe[0] else (pe[0], p0[0])
+            ym = 0.5 * (p0[1] + pe[1])
+            if xr - xl >= 14.0:
+                hengs.append((xl, xr, ym))
+        elif s.kind == "shu":
+            yt, yb = (p0[1], pe[1]) if p0[1] <= pe[1] else (pe[1], p0[1])
+            xm = 0.5 * (p0[0] + pe[0])
+            if yb - yt >= 14.0:
+                shus.append((yt, yb, xm))
+
+    min_h_gap = 999.0
+    for i in range(len(hengs)):
+        xl1, xr1, y1 = hengs[i]
+        for j in range(i + 1, len(hengs)):
+            xl2, xr2, y2 = hengs[j]
+            ov = min(xr1, xr2) - max(xl1, xl2)
+            if ov >= 10.0:
+                dy = abs(y2 - y1)
+                if dy >= 4.0 and dy < min_h_gap:
+                    min_h_gap = dy
+
+    min_v_gap = 999.0
+    for i in range(len(shus)):
+        yt1, yb1, x1 = shus[i]
+        for j in range(i + 1, len(shus)):
+            yt2, yb2, x2 = shus[j]
+            ov = min(yb1, yb2) - max(yt1, yt2)
+            if ov >= 10.0:
+                dx = abs(x2 - x1)
+                if dx >= 4.0 and dx < min_v_gap:
+                    min_v_gap = dx
+
+    h_scale = 1.0
+    if min_h_gap < 999.0 and base_wH > 0.1:
+        max_wh = 0.27 * min_h_gap
+        if base_wH > max_wh:
+            h_scale = max(0.54, max_wh / base_wH)
+
+    v_scale = 1.0
+    if min_v_gap < 999.0 and base_wV > 0.1:
+        max_wv = 0.28 * min_v_gap
+        if base_wV > max_wv:
+            v_scale = max(0.58, max_wv / base_wV)
+
+    return h_scale, v_scale
+
+
 def generate_glyph_contours(
     raw_strokes: List[Stroke],
     style: StyleSpec,
@@ -1072,6 +1128,7 @@ def generate_glyph_contours(
     is_ascii: bool = False,
     weight_scale: float = 1.0,
     italic: bool = False,
+    anti_collide: bool = False,
 ) -> List[List[Tuple[int, int]]]:
     if not raw_strokes:
         return []
@@ -1080,11 +1137,17 @@ def generate_glyph_contours(
     density = compute_density_scale(strokes, is_ascii=is_ascii) * weight_scale
     zhe_idx = select_li_zhe_stroke(strokes) if (style.key == "li" and is_cjk) else None
 
+    h_gap_scale, v_gap_scale = (
+        _compute_local_gap_scales(strokes, style.w_horiz * density, style.w_vert * density)
+        if (anti_collide and is_cjk)
+        else (1.0, 1.0)
+    )
+
     contours_raw: List[Contour] = []
     for idx, s in enumerate(strokes):
         opt = _optical_width_mult(s)
-        wV = max(1.4, style.w_vert * density * opt)
-        wH = max(1.2, style.w_horiz * density * opt)
+        wV = max(1.4, style.w_vert * density * opt * v_gap_scale)
+        wH = max(1.2, style.w_horiz * density * opt * h_gap_scale)
 
         if s.kind == "heng":
             cs = _build_heng(s, style, wH, wV, is_zhe_li=(idx == zhe_idx))
