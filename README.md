@@ -36,11 +36,11 @@
 
 | 字體檔案 | 中文名稱 | 英文名稱 | 純真跡＋純組字 | 含手寫部件總計 | 總字形數 |
 |---|---|---|---:|---:|---:|
-| [`fonts/CBF-5Type-Big5-Jiagu.ttf`](fonts/CBF-5Type-Big5-Jiagu.ttf) | 朱氏五體甲骨文全字集 | CBF 5Type Big5 Jiagu | 8,589 | 12,754 (97.7%) | 13,175 |
-| [`fonts/CBF-5Type-Big5-Jinwen.ttf`](fonts/CBF-5Type-Big5-Jinwen.ttf) | 朱氏五體金文全字集 | CBF 5Type Big5 Jinwen | 8,589 | 12,754 (97.7%) | 13,175 |
-| [`fonts/CBF-5Type-Big5-Xiaozhuan.ttf`](fonts/CBF-5Type-Big5-Xiaozhuan.ttf) | 朱氏五體小篆全字集 | CBF 5Type Big5 Xiaozhuan | 8,561 | 12,752 (97.6%) | 13,175 |
-| [`fonts/CBF-5Type-Big5-Caoshu.ttf`](fonts/CBF-5Type-Big5-Caoshu.ttf) | 朱氏五體草書全字集 | CBF 5Type Big5 Caoshu | 8,249 | 12,705 (97.3%) | 13,175 |
-| [`fonts/CBF-5Type-Big5-Kaishu.ttf`](fonts/CBF-5Type-Big5-Kaishu.ttf) | 朱氏五體楷書全字集 | CBF 5Type Big5 Kaishu | 8,833 | 12,786 (97.9%) | 13,175 |
+| [`fonts/CBF-5Type-Big5-Jiagu.ttf`](fonts/CBF-5Type-Big5-Jiagu.ttf) | 朱氏五體甲骨文全字集 | CBF 5Type Big5 Jiagu | 8,619 | 12,755 (97.7%) | 13,175 |
+| [`fonts/CBF-5Type-Big5-Jinwen.ttf`](fonts/CBF-5Type-Big5-Jinwen.ttf) | 朱氏五體金文全字集 | CBF 5Type Big5 Jinwen | 8,619 | 12,755 (97.7%) | 13,175 |
+| [`fonts/CBF-5Type-Big5-Xiaozhuan.ttf`](fonts/CBF-5Type-Big5-Xiaozhuan.ttf) | 朱氏五體小篆全字集 | CBF 5Type Big5 Xiaozhuan | 8,591 | 12,753 (97.7%) | 13,175 |
+| [`fonts/CBF-5Type-Big5-Caoshu.ttf`](fonts/CBF-5Type-Big5-Caoshu.ttf) | 朱氏五體草書全字集 | CBF 5Type Big5 Caoshu | 8,271 | 12,710 (97.3%) | 13,175 |
+| [`fonts/CBF-5Type-Big5-Kaishu.ttf`](fonts/CBF-5Type-Big5-Kaishu.ttf) | 朱氏五體楷書全字集 | CBF 5Type Big5 Kaishu | 8,863 | 12,787 (97.9%) | 13,175 |
 
 ### 純手寫真跡版（保留原檔，零組字推演）
 

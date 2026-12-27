@@ -392,6 +392,7 @@ LISHU_SLICES = {
     "u8a01": ("訊", "left", 0.46),
     "u661c": ("場", "right",0.40),
     "u5774": ("睦", "right",0.40),
+    "u6c10": ("低", "right",0.36),
     "u8864": ("被", "left", 0.42),
     "u793b": ("社", "left", 0.44),
     "u72ad": ("狂", "left", 0.42),  "u2ea8": ("狂", "left", 0.42),
@@ -495,7 +496,9 @@ EXTRA_DECOMP = {
     "u752c": [("u4e86", 44, 12, 156, 58), ("u7528", 28, 60, 172, 188)],    # 甬 = top + 用
     "u52c7": [("u752c", 28, 12, 172, 120), ("u529b", 26, 122, 174, 188)],  # 勇 = 甬 + 力
     "u8aa6": [("u8a00", 16, 18, 88, 184), ("u752c", 94, 16, 184, 186)],    # 誦 = 言 + 甬
-    "u5ea6": [("u5e7f", 14, 14, 186, 186), ("u5eff", 52, 48, 178, 114), ("u53c8", 52, 114, 178, 186)],  # 度 = 广 + 廿 + 又
+    "u5ea6": [("u5e7f", 14, 14, 186, 186), ("u5eff", 48, 46, 182, 114), ("u53c8", 64, 116, 184, 186)],  # 度 = 广 + 廿 + centered 又
+    "u5e97": [("u5e7f", 14, 14, 186, 186), ("u5360", 60, 50, 176, 182)],   # 店 = 广 + 占 (100% handwritten!)
+    "u6c10": [("u6c0f", 20, 10, 180, 166), ("u4e00", 28, 166, 152, 192)],  # 氐 = 氏 + 一 (for ancient scripts)
     "u982d": [("u8c46", 18, 36, 92, 164), ("u9801", 100, 22, 184, 186)],   # 頭 = 豆 + 頁 (exact native height & width!)
 }
 
@@ -578,6 +581,7 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
             ("u4ebb", ("仁", "left", 0.42)), ("u2e85", ("仁", "left", 0.42)),
             ("u961d", ("降", "left", 0.42)), ("u2ed6", ("降", "left", 0.42)),
             ("u8a01", ("訊", "left", 0.46)), ("u661c", ("場", "right", 0.40)),
+            ("u6c10", ("低", "right", 0.36)),
             ("u91d2", ("銀", "left", 0.46)),
             ("u5f61", ("彤", "right", 0.58)), ("u5a41", ("樓", "right", 0.45)),
         ]:
@@ -848,11 +852,15 @@ def _compose_gw_node(
     is_pos = _is_positional_gw_variant(gname)
 
     # 1. Direct hit in Chu Bong-Foo handwritten seed/radical bank!
-    # Use authentic handwritten ⻗ (雨頭 from 雲/霜) for top 雨, and narrow 車L from 轉 for left 車!
+    # Use authentic handwritten ⻗ (雨頭 from 雲/霜) for top 雨, narrow 車L from 轉 for left 車,
+    # and right-side 阝 (u2ed7 from 邦) whenever u961d appears on the RIGHT (-02, e.g. 邸/都/部/那)!
+    no_at = gname.split("@", 1)[0]
     if base == "u96e8" and (is_pos or depth > 0) and "_rain_top" in _G_BANK:
         bank_key = "_rain_top"
-    elif base == "u8eca" and is_pos and "01" in gname.split("@", 1)[0] and "_che_left" in _G_BANK:
+    elif base == "u8eca" and is_pos and "01" in no_at and "_che_left" in _G_BANK:
         bank_key = "_che_left"
+    elif base == "u961d" and is_pos and "02" in no_at and "u2ed7" in _G_BANK:
+        bank_key = "u2ed7"
     else:
         bank_key = base
 
@@ -871,11 +879,19 @@ def _compose_gw_node(
             ry1 = gy0 + (fy1 / 200.0) * (gy1 - gy0)
             tx0, ty0, tx1, ty1 = _ttf_box_from_gw(rx0, ry0, rx1, ry1)
             return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
-        # Special left anchor & authentic width for Kaishu 阝 left (matches native 陰!)
-        if _G_SCRIPT == "kaishu" and base in ("u961d", "u2ed6") and is_pos:
+        # Special left anchor & authentic width for Kaishu 阝 LEFT ONLY (-01, matches native 陰!)
+        if _G_SCRIPT == "kaishu" and base in ("u961d", "u2ed6") and is_pos and "01" in no_at:
             rx0 = gx0 + (18.0 / 200.0) * (gx1 - gx0)
             ry0 = gy0 + (18.0 / 200.0) * (gy1 - gy0)
             rx1 = gx0 + (76.0 / 200.0) * (gx1 - gx0)
+            ry1 = gy0 + (184.0 / 200.0) * (gy1 - gy0)
+            tx0, ty0, tx1, ty1 = _ttf_box_from_gw(rx0, ry0, rx1, ry1)
+            return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
+        # Special right anchor & authentic width for Kaishu 阝 RIGHT (-02, matches native 邦!)
+        if _G_SCRIPT == "kaishu" and base in ("u961d", "u2ed7") and is_pos and "02" in no_at:
+            rx0 = gx0 + (124.0 / 200.0) * (gx1 - gx0)
+            ry0 = gy0 + (22.0 / 200.0) * (gy1 - gy0)
+            rx1 = gx0 + (182.0 / 200.0) * (gx1 - gx0)
             ry1 = gy0 + (184.0 / 200.0) * (gy1 - gy0)
             tx0, ty0, tx1, ty1 = _ttf_box_from_gw(rx0, ry0, rx1, ry1)
             return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
