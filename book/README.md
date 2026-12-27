@@ -8,7 +8,7 @@
   http://cbflabs.com/down/show.php?id=62&down=1
 - 2000 年完整版 128×128 中文字形產生器（`testfont2010.zip`，含完整 `BG` 字身資料庫與 `MOD1/MOD2/MODVEC` 引擎之 `CGB.EXE`）：  
   http://cbflabs.com/downsite/tec/2010/testfont2010.zip
-- 朱邦復手寫《五體字源手稿》（`5type-pdf.zip`，180 頁甲骨文／金文／小篆／草書／隸書對照手稿）：  
+- 朱邦復手寫《五體字源手稿》（`5type-pdf.zip`，180 頁甲骨文／金文／小篆／草書／手寫楷書對照手稿）：  
   http://cbflabs.com/downsite/tec/cbflabs/5type-pdf.zip
 - 2010 年中文字形產生器原始碼與字形資料（`fontdata2010-new.zip`）：  
   http://cbflabs.com/downsite/tec/2010/fontdata2010-new.zip

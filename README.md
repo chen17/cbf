@@ -4,7 +4,7 @@
 
 1. **純 `CGB.EXE` 128×128 向量版（`CBF-2010-*.ttf`，18,047 字形／套，零 1992 `SCG.EXE` 混用）**：透過自製 16 位元 80186 模擬器（[`src/cgb_emu.c`](src/cgb_emu.c)）直接執行朱邦復 `testfont2010.zip` 內建完整 `BG`（字身資料庫 49.3 KB）+ `EG/HG/IG` + `MOD1/MOD2/MODVEC` 的 2000 年原版 `CGB.EXE`，於 `ALLCON` 攔截全部 **11 類 128×128 語意向量筆畫**，結合 `ebookasm.zip`（LGPL `WIC.ASM` 31,726 字官方倉頡六代文傳內碼表）與 `CGB.EXE` 內建 13,053 筆編碼對照表，並以 `CGB.EXE` 自身 24×24 光柵化結果對照解密後之 `PTN241H.udf` 原版點陣逐字驗證（1px 容差 F1 平均 **0.9128**、中位數 **0.9327**），再依據《文傳字庫使用手冊》（`CgPDF.pdf` pp. 44–47 官方 128×128 樣張）校正筆寬與 `囗` 框留白、圓弧臥鉤（心／必／思／忘／感／愛）及斜橫（戈／我／斜），達成 **100.00% Big5（13,053／13,053 字，其中 13,028 字由 `CGB.EXE` 直接輸出、25 字以 `CGB.EXE` 自身原版部首向量組合）+ 4,878 個額外 Unicode 漢字 = 17,931 漢字**。
 2. **手寫《五體字源手稿》Big5 全字集版（`CBF-5Type-Big5-{Jiagu,Jinwen,Xiaozhuan,Caoshu,Kaishu}.ttf`，每套 13,175 字形、100.00% Big5 13,053／13,053 字）**：經核對 `5type-pdf.pdf` 全稿五欄實為**甲骨文、金文、小篆、草書、手寫楷書**（非漢隸）。參考 [MaxCodeReview 字體補字技術](https://codereview.max-everyday.com/font-readme/) 與 GlyphWiki 位置變體精準邊界框（含 `@revision` 完整解析 1,797／1,797 引用，[`src/build_5type_big5_fonts.py`](src/build_5type_big5_fonts.py) + [`src/historical_strokes.py`](src/historical_strokes.py)），以三層風格對齊架構擴充至完整 Big5：(a) 保留原稿真跡並統一古文字承襲（甲骨文←金文←小篆）之墨寬至各體原生墨寬（甲骨 `29.5`／金文 `44.5`／小篆 `44.5`／草書 `31.5`／楷書 `42.5` UPM）；(b) 自原稿精準萃取獨立手寫偏旁與外框（`囗 ⻗ 广 厂 隹 罒 幺 由 亠 氵 亻 扌 忄 艹 辶 宀 彳 刂 灬 攵 阝 衤 礻 犭 糹 釒 ⺮...`，並以手寫 `口+止` 組合窄體 `⻊` 足字旁）搭配面積安全防護之筆寬正規化進行遞迴組字（**97.5%–98.0% Big5 字直接或部分採用朱邦復手寫真跡部件**）；(c) 剩餘 ~2.2% 缺漏構件由專屬**五體歷史筆刷引擎**（[`src/historical_strokes.py`](src/historical_strokes.py)）以刀刻尖鋒（甲骨）、鑄銅肥筆圓肩（金文）、玉筋婉轉均線（小篆）、游絲連筆草勢（草書）、直挺手寫楷筆（楷書）補足。
-3. **手寫《五體字源手稿》純真跡版（`CBF-5Type-*.ttf`，共 5,438 個手寫真跡漢字向量，保留原檔）**：自 `5type-pdf.zip` 全部 180 頁 300 DPI 手稿（5 欄 × 7 列格線）精準切割並人工核對全部 **1,231 個不重複漢字**，以自製 C 語言次像素 Marching Squares + Taubin 平滑 + 二次貝茲曲線向量化工具（[`src/trace_5type.c`](src/trace_5type.c) 與 [`src/build_5type_fonts.py`](src/build_5type_fonts.py)）編譯為 **甲骨文（741 字）、金文（1,005 字）、小篆（1,230 字）、草書（1,231 字）、手寫楷書（1,231 字，保留早期檔名 `CBF-5Type-Lishu.ttf`）** 五套純真跡字體。
+3. **手寫《五體字源手稿》純真跡版（`CBF-5Type-{Jiagu,Jinwen,Xiaozhuan,Caoshu,Kaishu}.ttf`，共 5,438 個手寫真跡漢字向量）**：自 `5type-pdf.zip` 全部 180 頁 300 DPI 手稿（5 欄 × 7 列格線）精準切割並人工核對全部 **1,231 個不重複漢字**，以自製 C 語言次像素 Marching Squares + Taubin 平滑 + 二次貝茲曲線向量化工具（[`src/trace_5type.c`](src/trace_5type.c) 與 [`src/build_5type_fonts.py`](src/build_5type_fonts.py)）編譯為 **甲骨文（741 字）、金文（1,005 字）、小篆（1,230 字）、草書（1,231 字）、手寫楷書（1,231 字）** 五套純真跡字體。
 4. **原版 `SCG.EXE` 向量版（`CBF-SCG-*.ttf`，18,733 字形／套，保留原檔）**：透過自製 16 位元 8086 模擬器（[`src/scg_extract.c`](src/scg_extract.c)）直接執行朱邦復 1992 年 `SCG.EXE`，攔截 `MO24` 核心全部 18 個 `CALL CHANGA` 向量筆畫入口（24×24 網格），覆蓋 **18,617 個繁體漢字（100.00% Big5）** 與 94 個修正版 `ASCC` ASCII 字形。
 5. **第一版 GlyphWiki 骨架版（`CBF-*.ttf`，21,331 字形／套，保留原檔）**：保留第一版以 GlyphWiki 階層構件骨架搭配原書「起、承、轉、合」筆形引擎編譯之完整 Unicode 基本漢字（`U+4E00–U+9FFF` 20,992 字）字體。
 
@@ -50,7 +50,7 @@
 | [`fonts/CBF-5Type-Jinwen.ttf`](fonts/CBF-5Type-Jinwen.ttf) | 朱氏五體金文 | CBF 5Type Jinwen | 1,005 | 1,121 |
 | [`fonts/CBF-5Type-Xiaozhuan.ttf`](fonts/CBF-5Type-Xiaozhuan.ttf) | 朱氏五體小篆 | CBF 5Type Xiaozhuan | 1,230 | 1,346 |
 | [`fonts/CBF-5Type-Caoshu.ttf`](fonts/CBF-5Type-Caoshu.ttf) | 朱氏五體草書 | CBF 5Type Caoshu | 1,231 | 1,347 |
-| [`fonts/CBF-5Type-Lishu.ttf`](fonts/CBF-5Type-Lishu.ttf) | 朱氏五體手寫隸書 | CBF 5Type Lishu | 1,231 | 1,347 |
+| [`fonts/CBF-5Type-Kaishu.ttf`](fonts/CBF-5Type-Kaishu.ttf) | 朱氏五體手寫楷書 | CBF 5Type Kaishu | 1,231 | 1,347 |
 
 ---
 
@@ -91,8 +91,8 @@
 - `src/extract_cgb_pure.py` — 結合 `CGB.EXE` + `WIC.ASM` + `PTN241H.udf` 逐字驗證與萃取腳本（輸出純 `CGB.EXE` 100% Big5 + 額外漢字共 17,931 字資料庫）
 - `src/build_2010_fonts.py` — 128×128 11 類語意筆畫解碼器與多核心 TTF 編譯器（輸出 `CBF-2010-*.ttf`，18,047 字形／套）
 - `data/cg2010_strokes.json` — 由 `CGB.EXE` 128×128 引擎純粹萃取之 17,931 漢字向量筆畫資料庫（5.8 MB，零 1992 `SCG.EXE` 混用）
-- `src/trace_5type.c` — C 語言次像素 Marching Squares + Taubin 平滑向量化工具（由 `5type-pdf.zip` 180 頁手稿萃取 5,438 個甲骨文／金文／小篆／草書／隸書輪廓）
-- `src/build_5type_fonts.py` — 二次貝茲曲線 TrueType 編譯器（輸出純真跡版 `CBF-5Type-{Jiagu,Jinwen,Xiaozhuan,Caoshu,Lishu}.ttf`）
+- `src/trace_5type.c` — C 語言次像素 Marching Squares + Taubin 平滑向量化工具（由 `5type-pdf.zip` 180 頁手稿萃取 5,438 個甲骨文／金文／小篆／草書／手寫楷書輪廓）
+- `src/build_5type_fonts.py` — 二次貝茲曲線 TrueType 編譯器（輸出純真跡版 `CBF-5Type-{Jiagu,Jinwen,Xiaozhuan,Caoshu,Kaishu}.ttf`）
 - `src/historical_strokes.py` — 專屬五體歷史筆刷向量引擎（甲骨刀刻、金文鑄銅、小篆玉筋圓弧、草書游絲連筆、手寫楷書直筆出鉤）
 - `src/build_5type_big5_fonts.py` — 三層混合 IDS 組字＋筆寬統一正規化＋專屬歷史筆刷補足編譯器（輸出 100% Big5 版 `CBF-5Type-Big5-*.ttf`）
 - `data/5type_glyphs.json` — 由 `5type-pdf.pdf` 萃取並核對之 5,438 個五體歷史字形向量資料庫（7.3 MB）
@@ -114,7 +114,7 @@
 # 重新編譯全部五套 Big5 全字集歷史字體（13,175 字形 × 5，100% Big5）
 python3 src/build_5type_big5_fonts.py --workers 16
 
-# 重新編譯全部五套純真跡手寫五體歷史字體（甲骨文、金文、小篆、草書、手寫隸書）
+# 重新編譯全部五套純真跡手寫五體歷史字體（甲骨文、金文、小篆、草書、手寫楷書）
 python3 src/build_5type_fonts.py
 
 # 重新編譯全部五套純 CGB.EXE 128x128 字體（18,047 字形 × 5）

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build five TrueType fonts (甲骨文、金文、小篆、草書、手寫隸書) from Chu Bong-Foo's
+Build five TrueType fonts (甲骨文、金文、小篆、草書、手寫楷書) from Chu Bong-Foo's
 180-page handwritten 5-script historical manuscript (5type-pdf.zip -> data/5type_glyphs.json).
 
 Outputs (preserving all existing CBF-*.ttf, CBF-SCG-*.ttf, CBF-2010-*.ttf untouched):
@@ -8,7 +8,7 @@ Outputs (preserving all existing CBF-*.ttf, CBF-SCG-*.ttf, CBF-2010-*.ttf untouc
   fonts/CBF-5Type-Jinwen.ttf     (朱氏五體金文   / CBF 5Type Jinwen,   1,005 CJK)
   fonts/CBF-5Type-Xiaozhuan.ttf  (朱氏五體小篆   / CBF 5Type Xiaozhuan,1,230 CJK)
   fonts/CBF-5Type-Caoshu.ttf     (朱氏五體草書   / CBF 5Type Caoshu,   1,231 CJK)
-  fonts/CBF-5Type-Lishu.ttf      (朱氏五體手寫隸書 / CBF 5Type Lishu,  1,231 CJK)
+  fonts/CBF-5Type-Kaishu.ttf     (朱氏五體手寫楷書 / CBF 5Type Kaishu, 1,231 CJK)
 """
 
 import argparse
@@ -31,8 +31,8 @@ SCRIPT_SPECS = [
     ("jiagu",     "CBF-5Type-Jiagu.ttf",     "CBF 5Type Jiagu",     "朱氏五體甲骨文",   "CBF5TypeJiagu-Regular",     "Oracle Bone Script (甲骨文)", "kai"),
     ("jinwen",    "CBF-5Type-Jinwen.ttf",    "CBF 5Type Jinwen",    "朱氏五體金文",     "CBF5TypeJinwen-Regular",    "Bronze Script (金文)",        "yuan"),
     ("xiaozhuan", "CBF-5Type-Xiaozhuan.ttf", "CBF 5Type Xiaozhuan", "朱氏五體小篆",     "CBF5TypeXiaozhuan-Regular", "Small Seal Script (小篆)",    "yuan"),
-    ("caoshu",    "CBF-5Type-Caoshu.ttf",    "CBF 5Type Caoshu",    "朱氏五體草書",     "CBF5TypeCaoshu-Regular",    "Cursive Script (草書)",       "kai"),
-    ("lishu",     "CBF-5Type-Lishu.ttf",     "CBF 5Type Lishu",     "朱氏五體手寫隸書", "CBF5TypeLishu-Regular",     "Clerical Script (手寫隸書)",  "li"),
+    ("caoshu",    "CBF-5Type-Caoshu.ttf",    "CBF 5Type Caoshu",    "朱氏五體草書",     "CBF5TypeCaoshu-Regular",    "Cursive Script (草書)",              "kai"),
+    ("kaishu",    "CBF-5Type-Kaishu.ttf",    "CBF 5Type Kaishu",    "朱氏五體手寫楷書", "CBF5TypeKaishu-Regular",    "Handwritten Regular Script (手寫楷書)", "kai"),
 ]
 
 
@@ -266,11 +266,12 @@ def main():
             ascii_bmps = {int(k): v for k, v in json.load(sf).get("ascii_bmps", {}).items()}
 
     for skey, fname, en, zh, ps, desc, pstyle in SCRIPT_SPECS:
+        src_key = "lishu" if skey == "kaishu" and "kaishu" not in scripts else skey
         build_script_font(
             skey,
             os.path.join(outdir, fname),
             en, zh, ps, desc, pstyle,
-            scripts[skey],
+            scripts[src_key],
             ascii_bmps,
         )
 
