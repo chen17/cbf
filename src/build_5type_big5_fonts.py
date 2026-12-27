@@ -342,6 +342,8 @@ def remap_contours_to_box(
     sx = tw / bw
     sy = th / bh
     # Preserve natural proportions on very thin/flat/compact shapes (e.g. 一, 丨, Jiagu/Jinwen 十 & 丁, Caoshu 辶)
+    if bw < 180.0 and bh < 520.0 and sy > 1.35:
+        sy = 1.35
     if bw < 180.0 and sx > sy * 1.05:
         sx = sy * 1.05
     if bh < 240.0 and sy > sx * 1.10:
@@ -387,6 +389,9 @@ LISHU_SLICES = {
     "u6535": ("故", "right",0.50),  "u6534": ("故", "right",0.50),
     "u961d": ("陰", "left", 0.42),  "u2ed6": ("陰", "left", 0.42),
     "u2ed7": ("邦", "right",0.60),
+    "u8a01": ("訊", "left", 0.46),
+    "u661c": ("場", "right",0.40),
+    "u5774": ("睦", "right",0.40),
     "u8864": ("被", "left", 0.42),
     "u793b": ("社", "left", 0.44),
     "u72ad": ("狂", "left", 0.42),  "u2ea8": ("狂", "left", 0.42),
@@ -547,8 +552,8 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
                 sl = slice_radical(bank[du], reg, thr)
                 if sl:
                     bank[rad_u] = sl
-        # Exact verified handwritten enclosures & top radicals in Col 5 (手寫楷書):
-        # 囗 from 因 [0,1,3], ⻗ from 雲 [0..5], 广 from 康 [0,1] (clean!), 疒 from 病 [0], 厂 from 原 [0]
+        # Exact verified handwritten enclosures & top/left radicals in Col 5 (手寫楷書):
+        # 囗 from 因 [0,1,3], ⻗ from 雲 [0..5], 广 from 康 [0,1], 疒 from 病 [0], 厂 from 原 [0]
         for rad_u, donor_ch, idxs in [
             ("u56d7",     "因", [0, 1, 3]),
             ("_rain_top", "雲", [0, 1, 2, 3, 4, 5]),
@@ -561,12 +566,18 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
                 ex = extract_shape_indices(bank[du], idxs)
                 if ex:
                     bank[rad_u] = ex
+        # Narrow handwritten 車 left radical from 轉 (for 軟/較/輪/輸/輔...)
+        if f"u{ord('轉'):04x}" in bank:
+            sl_che = slice_radical(bank[f"u{ord('轉'):04x}"], "left", 0.48)
+            if sl_che:
+                bank["_che_left"] = sl_che
     elif script_key == "caoshu":
         # Cleanly separated Caoshu slices (with stroke-width normalized; verified clean!)
         for rad_u, (donor_ch, reg, thr) in [
             ("u6c35", ("江", "left", 0.36)), ("u2ea1", ("江", "left", 0.36)),
             ("u4ebb", ("仁", "left", 0.42)), ("u2e85", ("仁", "left", 0.42)),
             ("u961d", ("降", "left", 0.42)), ("u2ed6", ("降", "left", 0.42)),
+            ("u8a01", ("訊", "left", 0.46)), ("u661c", ("場", "right", 0.40)),
             ("u91d2", ("銀", "left", 0.46)),
             ("u5f61", ("彤", "right", 0.58)), ("u5a41", ("樓", "right", 0.45)),
         ]:
@@ -586,7 +597,7 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
                     bank[rad_u] = normalize_stroke_width(ex, tgt_sw, max_steps=3)
     else:
         # Ancient scripts (Jiagu / Jinwen / Xiaozhuan): verified clean non-touching enclosures/radicals
-        for rad_u, (donor_ch, reg, thr) in [
+        ancient_slices = [
             ("u5b80", ("字", "top",  0.60)), ("u8fb6", ("近", "bl",   0.42)),
             ("u8fb5", ("近", "bl",   0.42)), ("u2ecc", ("近", "bl",   0.42)),
             ("u5f73", ("律", "left", 0.42)), ("u2eb8", ("簡", "top",  0.70)),
@@ -596,7 +607,13 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
             ("u7f52", ("買", "top",  0.55)), ("u2ec2", ("買", "top",  0.55)),
             ("u4ea0", ("六", "top",  0.55)), ("u5e7a", ("幼", "left", 0.48)),
             ("u7531", ("宙", "bot",  0.60)),
-        ]:
+            ("_che_left", ("轉", "left", 0.48)),
+            ("u5774", ("睦", "right", 0.40)),
+            ("u661c", ("場" if script_key == "xiaozhuan" else "湯", "right", 0.38)),
+        ]
+        if script_key == "xiaozhuan":
+            ancient_slices.append(("u8a01", ("訊", "left", 0.46)))
+        for rad_u, (donor_ch, reg, thr) in ancient_slices:
             du = f"u{ord(donor_ch):04x}"
             if du in bank:
                 sl = slice_radical(bank[du], reg, thr)
@@ -810,6 +827,12 @@ def _gw_actual_bbox(gname: str, depth: int = 0) -> Optional[Tuple[float, float, 
     return res
 
 
+def _is_positional_gw_variant(gname: str) -> bool:
+    """True only for GlyphWiki positional variants (e.g. -01, -02, -t01, -tv01, -h01, -g02, -05)."""
+    no_at = gname.split("@", 1)[0]
+    return bool(re.search(r"-[a-z]*(?:0[1-9]|1[0-5])(?:-var-\d+)?$", no_at))
+
+
 def _compose_gw_node(
     gname: str,
     gx0: float, gy0: float, gx1: float, gy1: float,
@@ -818,14 +841,21 @@ def _compose_gw_node(
     """
     Recursively compose GlyphWiki node `gname` into 0..200 GW box (gx0, gy0, gx1, gy1).
     Crucially uses `_gw_actual_bbox(gname)` for positional GlyphWiki variants (like u65e5-01
-    left-日 or u9752-02 right-青) so left/right/top/bottom components NEVER collide!
+    left-日 or u9752-02 right-青) while avoiding double-shrinking non-positional -j/-t variants!
     """
     base = strip_gw_variant(gname)
     tgt_sw = TARGET_STROKE_WIDTH[_G_SCRIPT]
+    is_pos = _is_positional_gw_variant(gname)
 
     # 1. Direct hit in Chu Bong-Foo handwritten seed/radical bank!
-    # Use authentic handwritten ⻗ (雨頭 from 雲/霜) whenever 雨 appears as a top radical!
-    bank_key = "_rain_top" if (base == "u96e8" and (gname != base or depth > 0) and "_rain_top" in _G_BANK) else base
+    # Use authentic handwritten ⻗ (雨頭 from 雲/霜) for top 雨, and narrow 車L from 轉 for left 車!
+    if base == "u96e8" and (is_pos or depth > 0) and "_rain_top" in _G_BANK:
+        bank_key = "_rain_top"
+    elif base == "u8eca" and is_pos and "01" in gname.split("@", 1)[0] and "_che_left" in _G_BANK:
+        bank_key = "_che_left"
+    else:
+        bank_key = base
+
     if bank_key in _G_BANK:
         # Special tall proportion for outer 囗 frame (matches Chu's native 國/圍/園/困 h/w ≈ 1.18–1.20!)
         if base == "u56d7":
@@ -841,14 +871,21 @@ def _compose_gw_node(
             ry1 = gy0 + (fy1 / 200.0) * (gy1 - gy0)
             tx0, ty0, tx1, ty1 = _ttf_box_from_gw(rx0, ry0, rx1, ry1)
             return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
+        # Special left anchor & authentic width for Kaishu 阝 left (matches native 陰!)
+        if _G_SCRIPT == "kaishu" and base in ("u961d", "u2ed6") and is_pos:
+            rx0 = gx0 + (18.0 / 200.0) * (gx1 - gx0)
+            ry0 = gy0 + (18.0 / 200.0) * (gy1 - gy0)
+            rx1 = gx0 + (76.0 / 200.0) * (gx1 - gx0)
+            ry1 = gy0 + (184.0 / 200.0) * (gy1 - gy0)
+            tx0, ty0, tx1, ty1 = _ttf_box_from_gw(rx0, ry0, rx1, ry1)
+            return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
         # Special anchor for Caoshu flowing bottom 辶 sweep (avoid stretching into full vertical box!)
         if _G_SCRIPT == "caoshu" and base in ("u8fb6", "u8fb5", "u2ecc"):
             rx0, ry0, rx1, ry1 = gx0, gy0 + 0.56 * (gy1 - gy0), gx1, gy1
             tx0, ty0, tx1, ty1 = _ttf_box_from_gw(rx0, ry0, rx1, ry1)
             return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
-        # If `gname` is a positional variant (e.g. u65e5-01, u9752-02, u6c35-01, u96e8-t03@3), remap into
-        # its ACTUAL stroke sub-box inside (gx0..gx1, gy0..gy1)!
-        if gname != base:
+        # Positional variant (e.g. u65e5-01, u9752-02, u8a01-tv01, u96e8-t03@3): map into its actual sub-box!
+        if is_pos:
             vbb = _gw_actual_bbox(gname)
             if vbb is not None:
                 rx0 = gx0 + (vbb[0] / 200.0) * (gx1 - gx0)
@@ -857,28 +894,53 @@ def _compose_gw_node(
                 ry1 = gy0 + (vbb[3] / 200.0) * (gy1 - gy0)
                 tx0, ty0, tx1, ty1 = _ttf_box_from_gw(rx0, ry0, rx1, ry1)
                 return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
+        # Non-positional whole-glyph variant inside a sub-box (e.g. u76ee-j in 算, u8ecd-j in 運, u5341-j in 計):
+        # Respect natural horizontal narrowness (like 目 in 算), NEVER double-shrink tightly compressed vertical slots!
+        if gname != base and depth > 0:
+            vbb = _gw_actual_bbox(gname)
+            if vbb is not None:
+                box_w, box_h = gx1 - gx0, gy1 - gy0
+                vx0, vy0, vx1, vy1 = vbb
+                # Only apply horizontal vbb when parent box is wide; only apply gentle vertical vbb when tall!
+                if box_w < 145.0:
+                    vx0 = min(vx0, 14.0); vx1 = max(vx1, 186.0)
+                if box_h < 145.0:
+                    vy0 = min(vy0, 10.0); vy1 = max(vy1, 190.0)
+                rx0 = gx0 + (vx0 / 200.0) * box_w
+                ry0 = gy0 + (vy0 / 200.0) * box_h
+                rx1 = gx0 + (vx1 / 200.0) * box_w
+                ry1 = gy0 + (vy1 / 200.0) * box_h
+                tx0, ty0, tx1, ty1 = _ttf_box_from_gw(rx0, ry0, rx1, ry1)
+                return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
         tx0, ty0, tx1, ty1 = _ttf_box_from_gw(gx0, gy0, gx1, gy1)
         return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=(depth > 0), target_sw=tgt_sw), 1, 0
 
-    # 2. Extra high-frequency 2-part decompositions (召/奇/丕/圭/音/昌/完/肖/頭/舉...)
+    # 2. Extra high-frequency 2-part decompositions (召/奇/丕/圭/音/昌/完/肖/頭/舉/⻊/甬...)
     if depth < 8 and base in EXTRA_DECOMP:
-        # Respect variant bbox ONLY when used as a positional sub-component (depth > 0),
-        # NEVER at depth == 0 where `-t`/`-j` is just the whole-glyph regional variant!
         bx0, by0, bx1, by1 = gx0, gy0, gx1, gy1
-        if depth > 0 and gname != base:
+        if depth > 0 and is_pos:
             vbb = _gw_actual_bbox(gname)
             if vbb is not None:
                 bx0 = gx0 + (vbb[0] / 200.0) * (gx1 - gx0)
                 by0 = gy0 + (vbb[1] / 200.0) * (gy1 - gy0)
                 bx1 = gx0 + (vbb[2] / 200.0) * (gx1 - gx0)
                 by1 = gy0 + (vbb[3] / 200.0) * (gy1 - gy0)
+        parts = EXTRA_DECOMP[base]
+        # At depth > 0, normalize EXTRA_DECOMP internal margins to [0..200] so sub-components (⻊ in 路,
+        # 甬 in 通, 呈 in 程) NEVER double-shrink inside their assigned sub-box!
+        if depth > 0:
+            ex0 = min(p[1] for p in parts); ey0 = min(p[2] for p in parts)
+            ex1 = max(p[3] for p in parts); ey1 = max(p[4] for p in parts)
+            ew = max(1.0, ex1 - ex0); eh = max(1.0, ey1 - ey0)
+        else:
+            ex0, ey0, ew, eh = 0.0, 0.0, 200.0, 200.0
         out_cs = []
         nh = np_ = 0
-        for sub_u, sx0, sy0, sx1, sy1 in EXTRA_DECOMP[base]:
-            nx0 = bx0 + (sx0 / 200.0) * (bx1 - bx0)
-            ny0 = by0 + (sy0 / 200.0) * (by1 - by0)
-            nx1 = bx0 + (sx1 / 200.0) * (bx1 - bx0)
-            ny1 = by0 + (sy1 / 200.0) * (by1 - by0)
+        for sub_u, sx0, sy0, sx1, sy1 in parts:
+            nx0 = bx0 + ((sx0 - ex0) / ew) * (bx1 - bx0)
+            ny0 = by0 + ((sy0 - ey0) / eh) * (by1 - by0)
+            nx1 = bx0 + ((sx1 - ex0) / ew) * (bx1 - bx0)
+            ny1 = by0 + ((sy1 - ey0) / eh) * (by1 - by0)
             sc, h1, p1 = _compose_gw_node(sub_u, nx0, ny0, nx1, ny1, depth + 1)
             out_cs.extend(sc)
             nh += h1
@@ -916,7 +978,7 @@ def _compose_gw_node(
             if len(parsed_comps) == 2 and not has_wei_frame and not has_tl_frame:
                 eff = []
                 for cx0, cy0, cx1, cy1, cname, cbase in parsed_comps:
-                    if cname != cbase and cbase in _G_BANK:
+                    if _is_positional_gw_variant(cname) and (cbase in _G_BANK or cbase in EXTRA_DECOMP):
                         vbb = _gw_actual_bbox(cname)
                         if vbb is not None:
                             ex0 = cx0 + (vbb[0] / 200.0) * (cx1 - cx0)
@@ -932,8 +994,8 @@ def _compose_gw_node(
                 ca_x, cb_x = 0.5 * (a0 + a1), 0.5 * (b0 + b1)
                 if (
                     v_ov / min_h > 0.55
-                    and parsed_comps[0][5] in _G_BANK
-                    and parsed_comps[1][5] in _G_BANK
+                    and (parsed_comps[0][5] in _G_BANK or parsed_comps[0][5] in EXTRA_DECOMP)
+                    and (parsed_comps[1][5] in _G_BANK or parsed_comps[1][5] in EXTRA_DECOMP)
                     and parsed_comps[0][5] not in ENCL_BASES
                     and parsed_comps[1][5] not in ENCL_BASES
                     and abs(ca_x - cb_x) > 35.0
@@ -943,12 +1005,11 @@ def _compose_gw_node(
                     rx0, ry0, rx1, ry1 = eff[ri]
                     if lx1 > rx0 - 6.0 and lx0 < rx0 - 15.0 and lx1 < rx1 - 15.0:
                         mid = 0.5 * (lx1 + rx0)
-                        # Push left child right-edge to mid-4 and right child left-edge to mid+4 by adjusting outer box!
                         new_lx1 = max(lx0 + 36.0, mid - 4.0)
                         new_rx0 = min(rx1 - 36.0, mid + 4.0)
-                        # Direct clean boxes (strip variant suffix so it maps directly into adjusted non-overlapping box!)
                         parsed_comps[li][0], parsed_comps[li][1], parsed_comps[li][2], parsed_comps[li][3] = lx0, ly0, new_lx1, ly1
-                        parsed_comps[li][4] = parsed_comps[li][5]
+                        # Keep _che_left cue if left component was 車-01!
+                        parsed_comps[li][4] = "_che_left" if (parsed_comps[li][5] == "u8eca" and "_che_left" in _G_BANK) else parsed_comps[li][5]
                         parsed_comps[ri][0], parsed_comps[ri][1], parsed_comps[ri][2], parsed_comps[ri][3] = new_rx0, ry0, rx1, ry1
                         parsed_comps[ri][4] = parsed_comps[ri][5]
 
@@ -993,10 +1054,15 @@ def _compose_gw_node(
         # 4. Leaf primitive with raw GlyphWiki strokes -> dedicated historical script brush!
         leaf_strokes = _kage_to_strokes(kage, _G_GW_GLYPHS)
         if leaf_strokes:
+            # Narrow 電 bottom (cdp-8be8) slightly around center so 日 tucks cleanly inside overhanging ⻗ roof!
+            if base == "cdp-8be8":
+                lx0, lx1 = gx0 + 0.10 * (gx1 - gx0), gx0 + 0.92 * (gx1 - gx0)
+            else:
+                lx0, lx1 = gx0, gx1
             scaled_s = [
                 Stroke(
                     s.stype, s.a1, s.a2, s.a1_opt, s.a2_opt,
-                    [(gx0 + (px / 200.0) * (gx1 - gx0), gy0 + (py / 200.0) * (gy1 - gy0)) for px, py in s.pts],
+                    [(lx0 + (px / 200.0) * (lx1 - lx0), gy0 + (py / 200.0) * (gy1 - gy0)) for px, py in s.pts],
                     s.kind,
                 )
                 for s in leaf_strokes
