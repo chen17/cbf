@@ -44,7 +44,7 @@ from fontTools.ttLib.tables._g_l_y_f import flagOverlapSimple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cbf_ascii_punct import SUPPORTED_CJK_PUNCT, generate_cjk_punctuation, trace_scg_ascii_bitmap
 from cbf_core import STYLES as BASE_STYLES, Stroke, StyleSpec
-from cbf_strokes import generate_glyph_contours
+from historical_strokes import TARGET_STROKE_WIDTH, generate_historical_contours
 from build_2010_fonts import decode_cg2010_strokes
 from build_5type_fonts import _polygon_to_qcurve_pen, _make_notdef, _contours_to_ttglyph_poly
 
@@ -252,14 +252,85 @@ def offset_contours_aniso(contours: List[List[List[float]]], ox: float, oy: floa
     return out
 
 
+def estimate_stroke_width(contours: List[List[List[float]]]) -> float:
+    """Estimate average ink stroke width (UPM) from polygon total area & perimeter."""
+    if not contours:
+        return 0.0
+    total_area = 0.0
+    total_perim = 0.0
+    for c in contours:
+        n = len(c)
+        if n < 3:
+            continue
+        # Outers have negative signed_area (add ink), holes have positive signed_area (subtract ink)
+        total_area += -signed_area(c)
+        for i in range(n):
+            x1, y1 = c[i]
+            x2, y2 = c[(i + 1) % n]
+            total_perim += math.hypot(x2 - x1, y2 - y1)
+    if total_perim < 1e-3 or total_area <= 0:
+        return 0.0
+    return 2.0 * total_area / total_perim
+
+
+def normalize_stroke_width(
+    contours: List[List[List[float]]],
+    target_sw: float,
+    max_steps: int = 4,
+    tol_lo: float = 0.80,
+    tol_hi: float = 1.22,
+) -> List[List[List[float]]]:
+    """
+    Iteratively bring a glyph/component's ink stroke width toward `target_sw`
+    using small guarded normal-offset steps so every tier shares unified weight!
+    """
+    cur = contours
+    for _ in range(max_steps):
+        sw = estimate_stroke_width(cur)
+        if sw <= 1.0:
+            break
+        if sw < target_sw * tol_lo:
+            delta = min(2.6, (target_sw - sw) * 0.42)
+            cur = offset_contours_aniso(cur, delta, delta)
+        elif sw > target_sw * tol_hi:
+            delta = -min(2.6, (sw - target_sw) * 0.42)
+            cur = offset_contours_aniso(cur, delta, delta)
+        else:
+            break
+    return cur
+
+
+def extract_outer_frame(contours: List[List[List[float]]]) -> List[List[List[float]]]:
+    """Extract the single largest closed outer contour + its hole (for authentic 囗 from 因)."""
+    shapes = group_outer_with_holes(contours)
+    if not shapes:
+        return []
+    best_cs, _ = max(shapes, key=lambda sb: abs(signed_area(sb[0][0])))
+    # Must have at least 1 outer + 1 hole to be a true hollow 囗 frame
+    if len(best_cs) >= 2:
+        return best_cs
+    return []
+
+
+def extract_shape_indices(contours: List[List[List[float]]], indices: List[int]) -> List[List[List[float]]]:
+    """Extract specific clean outer+hole shape components by verified index (for 广/疒/厂/隹/辶)."""
+    shapes = group_outer_with_holes(contours)
+    out = []
+    for idx in indices:
+        if 0 <= idx < len(shapes):
+            out.extend(shapes[idx][0])
+    return out
+
+
 def remap_contours_to_box(
     contours: List[List[List[float]]],
     tx0: float, ty0: float, tx1: float, ty1: float,
     compensate_weight: bool = True,
+    target_sw: Optional[float] = None,
 ) -> List[List[List[float]]]:
     """
     Map glyph contours tightly into TrueType target box [tx0..tx1, ty0..ty1] (Y-up),
-    applying gentle anisotropic stroke-width compensation when compressed.
+    normalizing post-scale stroke width toward the script's exact target stroke weight!
     """
     if not contours:
         return []
@@ -270,11 +341,11 @@ def remap_contours_to_box(
     th = max(12.0, ty1 - ty0)
     sx = tw / bw
     sy = th / bh
-    # Preserve natural proportions on very thin/flat shapes (e.g. 一, 丨, Jiagu/Jinwen 十)
+    # Preserve natural proportions on very thin/flat shapes (e.g. 一, 丨, Jiagu/Jinwen 十, Caoshu 辶)
     if bw < 180.0 and sx > sy * 1.05:
         sx = sy * 1.05
-    if bh < 180.0 and sy > sx * 1.05:
-        sy = sx * 1.05
+    if bh < 240.0 and sy > sx * 1.10:
+        sy = sx * 1.10
     cx_src = 0.5 * (mnx + mxx)
     cy_src = 0.5 * (mny + mxy)
     cx_dst = 0.5 * (tx0 + tx1)
@@ -285,10 +356,15 @@ def remap_contours_to_box(
         for c in contours
     ]
     if compensate_weight:
-        comp_x = max(0.0, min(3.8, (0.72 - sx) * 8.0)) if sx < 0.72 else 0.0
-        comp_y = max(0.0, min(3.8, (0.72 - sy) * 8.0)) if sy < 0.72 else 0.0
-        if comp_x > 0.5 or comp_y > 0.5:
-            mapped = offset_contours_aniso(mapped, comp_x, comp_y)
+        if target_sw is not None:
+            # Slightly lighter target for very small boxes so strokes never clog
+            box_scale = min(1.0, max(0.76, (tw + th) / 1150.0))
+            mapped = normalize_stroke_width(mapped, target_sw * box_scale, max_steps=3)
+        else:
+            comp_x = max(0.0, min(3.8, (0.72 - sx) * 8.0)) if sx < 0.72 else 0.0
+            comp_y = max(0.0, min(3.8, (0.72 - sy) * 8.0)) if sy < 0.72 else 0.0
+            if comp_x > 0.5 or comp_y > 0.5:
+                mapped = offset_contours_aniso(mapped, comp_x, comp_y)
     return mapped
 
 
@@ -324,6 +400,10 @@ LISHU_SLICES = {
     "u7fcf": ("寥", "bot",  0.68),
     "u590b": ("俊", "right",0.34),
     "u67bc": ("葉", "bot",  0.72),
+    "u7f52": ("買", "top",  0.62),  "u2ec2": ("買", "top",  0.62),
+    "u4ea0": ("六", "top",  0.54),
+    "u5e7a": ("幼", "left", 0.48),
+    "u7531": ("宙", "bot",  0.60),
 }
 
 # Universal semantic fallback aliases (100% historically authentic in Jiagu/Jinwen/Xiaozhuan,
@@ -349,7 +429,11 @@ SEMANTIC_ALIASES = {
     "u8a01": "u8a00",                    # 訁 -> 言
     "u2eb8": "u7af9", "u25ad7": "u7af9", # ⺮ -> 竹
     "u2e9d": "u6708",                    # ⺼ -> 月
-    "u2ec2": "u7f51", "u7f52": "u7f51",  # 罒 -> 網
+    "u201a2": "u4eba",                   # 𠆢 -> 人 (87 Big5 chars!)
+    "u2967f": "u98df",                   # 𩙿 -> 食 (56 Big5 chars!)
+    "u8980": "u897f",                    # 覀 -> 西 (25 Big5 chars!)
+    "u2123c": "u738b",                   # 壬/𡈼 -> 王
+    "cdp-8be8": "u7533",                 # 電 bottom -> 申
     "u2e9f": "u6bcd",                    # 毋 -> 母
     "u2e95": "u5c0f", "u2e8c": "u5c0f",  # ⺌ -> 小
     "u5ddb": "u5ddd",                    # 巛 -> 川
@@ -397,37 +481,53 @@ EXTRA_DECOMP = {
     "u5c18": [("u5c0f", 24, 4, 176, 94),  ("u571f", 12, 98, 188, 196)],   # 尘
     "u5c1a": [("u5c0f", 24, 4, 176, 60),  ("u5182", 18, 62, 182, 194)],   # 尚
     "u7968": [("u897f", 16, 4, 184, 78),  ("u793a", 12, 86, 188, 196)],   # 票 = 西 + 示
+    "u5405": [("u53e3", 10, 24, 94, 176), ("u53e3", 106, 24, 190, 176)],  # 吅 = 口 + 口
+    "u8209": [("u8207", 10, 4, 190, 128), ("u624b", 26, 126, 174, 196)],  # 舉 = 與 + 手
+    "u7a0b": [("u79be", 6, 8, 86, 192),   ("u5448", 92, 12, 194, 192)],   # 程 = 禾 + 呈
+    "u96fb": [("u96e8", 14, 4, 186, 88),  ("u7533", 20, 92, 180, 196)],   # 電 = 雨 + 申
+    "u7f6e": [("u7f52", 14, 4, 186, 50),  ("u76f4", 16, 66, 184, 196)],   # 置 = 罒 + 直
+    "u7f72": [("u7f52", 14, 4, 186, 48),  ("u8005", 14, 62, 186, 196)],   # 署 = 罒 + 者
+    "u752c": [("u4e86", 40, 4, 160, 56),  ("u7528", 22, 58, 178, 196)],   # 甬 = top + 用
+    "u52c7": [("u752c", 22, 4, 178, 122), ("u529b", 20, 122, 180, 196)],  # 勇 = 甬 + 力
+    "u8aa6": [("u8a00", 8, 12, 86, 190),  ("u752c", 90, 8, 192, 194)],    # 誦 = 言 + 甬
+    "u5ea6": [("u5e7f", 4, 4, 196, 196),  ("u5eff", 44, 42, 184, 114), ("u53c8", 44, 114, 184, 194)],  # 度 = 广 + 廿 + 又
 }
 
 
 def strip_gw_variant(name: str) -> str:
     m = re.match(r"^(u[0-9a-f]{4,5})", name)
-    return m.group(1) if m else name
+    if m:
+        return m.group(1)
+    m2 = re.match(r"^(cdp-[0-9a-f]{4})", name)
+    if m2:
+        return m2.group(1)
+    return name
 
 
 def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[List[int]]]]]) -> Dict[str, List[List[List[float]]]]:
     """
     Build the authentic handwritten seed + sliced-radical bank for `script_key`.
     - Direct seeds from 5type-pdf.pdf (all normalized to CW outer / CCW hole in Y-up).
-    - For Jiagu/Jinwen, inherit missing ancient roots from Jinwen -> Xiaozhuan with
-      subtle weight adjustment so all 1,231 core Chu Bong-Foo roots are handwritten!
-    - Add cleanly sliced handwritten radicals where applicable.
+    - For Jiagu/Jinwen, inherit missing ancient roots from Jinwen -> Xiaozhuan and
+      normalize their stroke width to EXACTLY match the target script's native ink weight!
+    - Add cleanly sliced handwritten radicals & outer 囗 frame where applicable.
     """
     bank: Dict[str, List[List[List[float]]]] = {}
+    tgt_sw = TARGET_STROKE_WIDTH[script_key]
 
-    # 1. Cross-script ancient inheritance for Jiagu / Jinwen (only where native script didn't draw it)
+    # 1. Cross-script ancient inheritance for Jiagu / Jinwen (stroke-weight matched to target script!)
     if script_key == "jiagu":
         for h, cs in all_scripts["xiaozhuan"].items():
-            bank[f"u{int(h,16):04x}"] = offset_contours_aniso(normalize_winding_cw_outer(cs), -2.2, -2.2)
+            bank[f"u{int(h,16):04x}"] = normalize_stroke_width(normalize_winding_cw_outer(cs), tgt_sw, max_steps=5, tol_lo=0.85, tol_hi=1.08)
         for h, cs in all_scripts["jinwen"].items():
-            bank[f"u{int(h,16):04x}"] = offset_contours_aniso(normalize_winding_cw_outer(cs), -2.0, -2.0)
+            bank[f"u{int(h,16):04x}"] = normalize_stroke_width(normalize_winding_cw_outer(cs), tgt_sw, max_steps=5, tol_lo=0.85, tol_hi=1.08)
     elif script_key == "jinwen":
         for h, cs in all_scripts["xiaozhuan"].items():
-            bank[f"u{int(h,16):04x}"] = offset_contours_aniso(normalize_winding_cw_outer(cs), 1.4, 1.4)
+            bank[f"u{int(h,16):04x}"] = normalize_stroke_width(normalize_winding_cw_outer(cs), tgt_sw, max_steps=3, tol_lo=0.88, tol_hi=1.15)
     elif script_key == "xiaozhuan":
         for h, cs in all_scripts["lishu"].items():
             if h not in all_scripts["xiaozhuan"]:
-                bank[f"u{int(h,16):04x}"] = normalize_winding_cw_outer(cs)
+                bank[f"u{int(h,16):04x}"] = normalize_stroke_width(normalize_winding_cw_outer(cs), tgt_sw, max_steps=3)
 
     # 2. Native handwritten seeds override everything!
     native_set = set()
@@ -436,7 +536,7 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
         bank[u] = normalize_winding_cw_outer(cs)
         native_set.add(u)
 
-    # 3. Slice authentic handwritten radicals for Lishu (and clean enclosures for ancient/caoshu)
+    # 3. Slice authentic handwritten radicals per script
     if script_key == "lishu":
         for rad_u, (donor_ch, reg, thr) in LISHU_SLICES.items():
             du = f"u{ord(donor_ch):04x}"
@@ -444,21 +544,41 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
                 sl = slice_radical(bank[du], reg, thr)
                 if sl:
                     bank[rad_u] = sl
+        # Exact verified single-shape L-enclosures in Lishu (广 from 府, 疒 from 病, 厂 from 原)
+        for rad_u, donor_ch, idxs in [
+            ("u5e7f", "府", [0]),
+            ("u7592", "病", [0]),
+            ("u5382", "原", [0]),
+        ]:
+            du = f"u{ord(donor_ch):04x}"
+            if du in bank:
+                ex = extract_shape_indices(bank[du], idxs)
+                if ex:
+                    bank[rad_u] = ex
     elif script_key == "caoshu":
-        # Only use cleanly separated Caoshu slices; others fall back to whole cursive roots
+        # Cleanly separated Caoshu slices (with stroke-width normalized)
         for rad_u, (donor_ch, reg, thr) in [
             ("u6c35", ("江", "left", 0.36)), ("u2ea1", ("江", "left", 0.36)),
             ("u4ebb", ("仁", "left", 0.42)), ("u2e85", ("仁", "left", 0.42)),
-            ("u8fb6", ("近", "bl", 0.38)),   ("u8fb5", ("近", "bl", 0.38)), ("u2ecc", ("近", "bl", 0.38)),
             ("u961d", ("降", "left", 0.42)), ("u2ed6", ("降", "left", 0.42)),
             ("u91d2", ("銀", "left", 0.46)), ("u5196", ("冠", "top", 0.72)),
             ("u5f61", ("彤", "right", 0.58)), ("u5a41", ("樓", "right", 0.45)),
+            ("u4ea0", ("六", "top", 0.56)),  ("u7f52", ("罪", "top", 0.62)), ("u2ec2", ("罪", "top", 0.62)),
         ]:
             du = f"u{ord(donor_ch):04x}"
             if du in bank:
                 sl = slice_radical(bank[du], reg, thr)
                 if sl:
-                    bank[rad_u] = sl
+                    bank[rad_u] = normalize_stroke_width(sl, tgt_sw, max_steps=3)
+        # Verified cursive 辶 (bottom sweep Shape 1 of 近); let historical_strokes draw flowing cursive 广
+        for rad_u, donor_ch, idxs in [
+            ("u8fb6", "近", [1]), ("u8fb5", "近", [1]), ("u2ecc", "近", [1]),
+        ]:
+            du = f"u{ord(donor_ch):04x}"
+            if du in bank:
+                ex = extract_shape_indices(bank[du], idxs)
+                if ex:
+                    bank[rad_u] = normalize_stroke_width(ex, tgt_sw, max_steps=3)
     else:
         # Ancient scripts (Jiagu / Jinwen / Xiaozhuan): slice clean non-touching enclosures/radicals
         for rad_u, (donor_ch, reg, thr) in [
@@ -468,6 +588,9 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
             ("u25ad7",("簡", "top",  0.70)), ("u5196", ("冠", "top",  0.70)),
             ("u9adf", ("鬚", "top",  0.52)), ("u826e", ("根", "right",0.48)),
             ("u5a41", ("樓", "right",0.45)), ("u53da", ("假", "right",0.36)),
+            ("u7f52", ("買", "top",  0.55)), ("u2ec2", ("買", "top",  0.55)),
+            ("u4ea0", ("六", "top",  0.55)), ("u5e7a", ("幼", "left", 0.48)),
+            ("u7531", ("宙", "bot",  0.60)),
         ]:
             du = f"u{ord(donor_ch):04x}"
             if du in bank:
@@ -475,13 +598,33 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
                 if sl:
                     bank[rad_u] = sl
 
+        # Exact verified single-shape handwritten 广, 厂, 隹 directly from Chu's ancient glyphs!
+        ancient_exact = {
+            "jiagu":     [("u5e7f", "庫", [0]), ("u5382", "厚", [0]), ("u96b9", "雙", [0])],
+            "jinwen":    [("u5e7f", "庫", [0]), ("u5382", "厚", [0]), ("u96b9", "進", [0])],
+            "xiaozhuan": [("u5e7f", "廣", [0]), ("u5382", "歷", [0]), ("u96b9", "雙", [0])],
+        }
+        for rad_u, donor_ch, idxs in ancient_exact.get(script_key, []):
+            du = f"u{ord(donor_ch):04x}"
+            if du in bank:
+                ex = extract_shape_indices(bank[du], idxs)
+                if ex:
+                    bank[rad_u] = ex
+
+        # Extract authentic handwritten outer 囗 frame directly from 因 (Jiagu / Jinwen / Xiaozhuan)!
+        if "u56e0" in bank:
+            frame = extract_outer_frame(bank["u56e0"])
+            if frame:
+                bank["u56d7"] = frame
+
     # 4. Semantic radical aliases (fill any remaining radical keys from authentic seeds!)
     for rad_u, tgt_u in SEMANTIC_ALIASES.items():
         if rad_u not in bank and tgt_u in bank:
             bank[rad_u] = bank[tgt_u]
 
-    # 5. Clean outer 囗 frame: let GlyphWiki draw crisp 囗 in matched script brush (never half-broken!)
-    bank.pop("u56d7", None)
+    # 5. For Caoshu & Lishu, let historical_strokes.py draw organic 囗 (since 因's 囗 is open strokes)
+    if script_key in ("caoshu", "lishu"):
+        bank.pop("u56d7", None)
 
     return bank, native_set
 
@@ -642,9 +785,15 @@ def _compose_gw_node(
     left-日 or u9752-02 right-青) so left/right/top/bottom components NEVER collide!
     """
     base = strip_gw_variant(gname)
+    tgt_sw = TARGET_STROKE_WIDTH[_G_SCRIPT]
 
     # 1. Direct hit in Chu Bong-Foo handwritten seed/radical bank!
     if base in _G_BANK:
+        # Special anchor for Caoshu flowing bottom 辶 sweep (avoid stretching into full vertical box!)
+        if _G_SCRIPT == "caoshu" and base in ("u8fb6", "u8fb5", "u2ecc"):
+            rx0, ry0, rx1, ry1 = gx0, gy0 + 0.56 * (gy1 - gy0), gx1, gy1
+            tx0, ty0, tx1, ty1 = _ttf_box_from_gw(rx0, ry0, rx1, ry1)
+            return remap_contours_to_box(_G_BANK[base], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
         # If `gname` is a positional variant (e.g. u65e5-01, u9752-02, u6c35-01), remap into
         # its ACTUAL stroke sub-box inside (gx0..gx1, gy0..gy1)!
         if gname != base:
@@ -655,9 +804,9 @@ def _compose_gw_node(
                 rx1 = gx0 + (vbb[2] / 200.0) * (gx1 - gx0)
                 ry1 = gy0 + (vbb[3] / 200.0) * (gy1 - gy0)
                 tx0, ty0, tx1, ty1 = _ttf_box_from_gw(rx0, ry0, rx1, ry1)
-                return remap_contours_to_box(_G_BANK[base], tx0, ty0, tx1, ty1, compensate_weight=True), 1, 0
+                return remap_contours_to_box(_G_BANK[base], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
         tx0, ty0, tx1, ty1 = _ttf_box_from_gw(gx0, gy0, gx1, gy1)
-        return remap_contours_to_box(_G_BANK[base], tx0, ty0, tx1, ty1, compensate_weight=(depth > 0)), 1, 0
+        return remap_contours_to_box(_G_BANK[base], tx0, ty0, tx1, ty1, compensate_weight=(depth > 0), target_sw=tgt_sw), 1, 0
 
     # 2. Extra high-frequency 2-part decompositions (召/奇/丕/圭/音/昌/完/肖...)
     if depth < 8 and base in EXTRA_DECOMP:
@@ -707,11 +856,10 @@ def _compose_gw_node(
                 out_cs.extend(sc)
                 nh += h1
                 np_ += p1
-            # Any glue/enclosing raw strokes in the same node -> render in matched historical brush!
+            # Any glue/enclosing raw strokes in the same node -> render in dedicated historical script brush!
             if raw_lines:
                 raw_strokes = _kage_to_strokes("$".join(raw_lines), _G_GW_GLYPHS)
                 if raw_strokes:
-                    # Map 0..200 raw strokes into sub-box (gx0..gx1, gy0..gy1)
                     scaled_s = [
                         Stroke(
                             s.stype, s.a1, s.a2, s.a1_opt, s.a2_opt,
@@ -720,13 +868,14 @@ def _compose_gw_node(
                         )
                         for s in raw_strokes
                     ]
-                    poly_cs = generate_glyph_contours(scaled_s, _G_STYLE, is_cjk=True, is_ascii=False, anti_collide=True)
-                    out_cs.extend([[[float(p[0]), float(p[1])] for p in c] for c in poly_cs])
+                    box_s = max(0.86, min(1.0, ((gx1 - gx0) + (gy1 - gy0)) / 340.0))
+                    poly_cs = generate_historical_contours(scaled_s, _G_SCRIPT, density_scale=box_s)
+                    out_cs.extend(poly_cs)
                     np_ += 1
             if out_cs:
                 return out_cs, nh, np_
 
-        # 4. Leaf primitive with raw GlyphWiki strokes -> matched historical brush!
+        # 4. Leaf primitive with raw GlyphWiki strokes -> dedicated historical script brush!
         leaf_strokes = _kage_to_strokes(kage, _G_GW_GLYPHS)
         if leaf_strokes:
             scaled_s = [
@@ -737,8 +886,9 @@ def _compose_gw_node(
                 )
                 for s in leaf_strokes
             ]
-            poly_cs = generate_glyph_contours(scaled_s, _G_STYLE, is_cjk=True, is_ascii=False, anti_collide=True)
-            return [[[float(p[0]), float(p[1])] for p in c] for c in poly_cs], 0, 1
+            box_s = max(0.86, min(1.0, ((gx1 - gx0) + (gy1 - gy0)) / 340.0))
+            poly_cs = generate_historical_contours(scaled_s, _G_SCRIPT, density_scale=box_s)
+            return poly_cs, 0, 1
 
     return [], 0, 0
 
@@ -762,6 +912,20 @@ def _worker_build_batch(cps: List[int]) -> List[Tuple[int, List[List[Tuple[int, 
 
         # Tier 2 / 3: Recursive GlyphWiki IDS composition from handwritten seeds + historical brush leaves!
         gname = _G_GW_TARGETS.get(str(cp), u)
+        # Prefer cleaner 99:-only Traditional/JIS component tree if -t variant inlined raw strokes!
+        k0 = _gw_lookup(gname, _G_GW_GLYPHS)
+        if k0:
+            c0 = sum(1 for l in k0.split("$") if l.startswith("99:"))
+            r0 = sum(1 for l in k0.split("$") if l and not l.startswith("99:") and not l.startswith("0:"))
+            if r0 > 0:
+                for alt in (u, f"{u}-j"):
+                    if alt != gname and alt in _G_GW_GLYPHS:
+                        ka = _G_GW_GLYPHS[alt]
+                        ca = sum(1 for l in ka.split("$") if l.startswith("99:"))
+                        ra = sum(1 for l in ka.split("$") if l and not l.startswith("99:") and not l.startswith("0:"))
+                        if ca > c0 and ra == 0:
+                            gname = alt
+                            break
         cs_f, nh, np_ = _compose_gw_node(gname, 0.0, 0.0, 200.0, 200.0, 0)
         if cs_f:
             cs_i = []
@@ -777,17 +941,17 @@ def _worker_build_batch(cps: List[int]) -> List[Tuple[int, List[List[Tuple[int, 
                     cs_i.append(pts)
             if cs_i:
                 tier = 2 if np_ == 0 else (3 if nh > 0 else 4)
-                results.append((cp, cs_i, (np_ == 0), tier))
+                results.append((cp, cs_i, True, tier))
                 continue
 
-        # Tier 4: Pure CGB.EXE 128x128 strokes rendered in matched historical brush!
+        # Tier 4: Pure CGB.EXE 128x128 strokes rendered in dedicated historical script brush!
         cj = _G_CG_C2C.get(cp)
         raw = _G_CG_STROKES.get(cj) if cj else None
         if raw:
             strokes = decode_cg2010_strokes(raw)
-            poly_cs = generate_glyph_contours(strokes, _G_STYLE, is_cjk=True, is_ascii=False, anti_collide=True)
-            cs_i = [[[p[0], p[1]] for p in c] for c in poly_cs if len(c) >= 3]
-            results.append((cp, cs_i, False, 4))
+            poly_cs = generate_historical_contours(strokes, _G_SCRIPT, density_scale=1.0)
+            cs_i = [[[int(round(p[0])), int(round(p[1]))] for p in c] for c in poly_cs if len(c) >= 3]
+            results.append((cp, cs_i, True, 4))
             continue
 
         results.append((cp, [], False, 0))
