@@ -493,9 +493,8 @@ EXTRA_DECOMP = {
     "u7a0b": [("u79be", 14, 16, 90, 184), ("u5448", 96, 20, 186, 184)],    # 程 = 禾 + 呈
     "u7f6e": [("u7f52", 24, 14, 176, 56), ("u76f4", 24, 68, 176, 186)],    # 置 = 罒 + 直
     "u7f72": [("u7f52", 24, 14, 176, 54), ("u8005", 24, 64, 176, 186)],    # 署 = 罒 + 者
-    "u752c": [("u4e86", 52, 12, 148, 54), ("u7528", 32, 58, 168, 188)],    # 甬 = compact top + balanced 用
-    "u52c7": [("u752c", 28, 12, 172, 120), ("u529b", 26, 122, 174, 188)],  # 勇 = 甬 + 力
-    "u8aa6": [("u8a00", 16, 18, 88, 184), ("u752c", 94, 16, 184, 186)],    # 誦 = 言 + 甬
+    "u52c7": [("u752c-j", 28, 10, 172, 122), ("u529b", 24, 122, 176, 188)],  # 勇 = real 甬 (マ+用) + 力
+    "u8aa6": [("u8a00", 16, 18, 86, 184), ("u752c-j", 92, 14, 184, 186)],    # 誦 = 言 + real 甬 (マ+用)
     "u5ea6": [("u5e7f", 14, 14, 186, 186), ("u5eff", 48, 46, 182, 114), ("u53c8", 64, 116, 184, 186)],  # 度 = 广 + 廿 + centered 又
     "u5e97": [("u5e7f", 14, 14, 186, 186), ("u5360", 60, 50, 176, 182)],   # 店 = 广 + 占 (100% handwritten!)
     "u6c10": [("u6c0f", 20, 10, 180, 166), ("u4e00", 28, 166, 152, 192)],  # 氐 = 氏 + 一 (for ancient scripts)
@@ -1064,12 +1063,12 @@ def _compose_gw_node(
                     # Keep interior safely clear of sweeping left leg & top roof of 广/厂/疒!
                     cx0 = max(cx0, 56.0)
                     cy0 = max(cy0, 52.0)
-                elif has_chuo_frame and cbase not in ("u8fb6", "u8fb5", "u2ecc") and cbase in EXTRA_DECOMP:
-                    # Keep EXTRA_DECOMP interior (e.g. 甬 in 通) cleanly nestled inside 辶 pocket!
-                    cx0 = max(cx0, 72.0)
-                    cx1 = min(cx1, 180.0)
-                    cy0 = max(cy0, 20.0)
-                    cy1 = min(cy1, 154.0)
+                elif has_chuo_frame and cbase not in ("u8fb6", "u8fb5", "u2ecc") and (cbase in EXTRA_DECOMP or cbase == "u752c"):
+                    # Keep slender 甬 (in 通) / EXTRA_DECOMP cleanly nestled inside 辶 pocket (tail sweeps past right!)
+                    cx0 = max(cx0, 74.0)
+                    cx1 = min(cx1, 172.0)
+                    cy0 = max(cy0, 10.0)
+                    cy1 = min(cy1, 152.0)
                 nx0 = gx0 + (cx0 / 200.0) * (gx1 - gx0)
                 ny0 = gy0 + (cy0 / 200.0) * (gy1 - gy0)
                 nx1 = gx0 + (cx1 / 200.0) * (gx1 - gx0)
