@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Build the five TrueType fonts (明、黑、圓、楷、隸) using the CBF Character Generator.
+Build the five TrueType fonts (明、黑、圓、楷、隸) directly from Chu Bong-Foo's
+SCG.EXE vector database (data/scg_strokes.json).
 
 Outputs:
   fonts/CBF-Ming.ttf  (朱氏明體)
@@ -8,11 +9,6 @@ Outputs:
   fonts/CBF-Yuan.ttf  (朱氏圓體)
   fonts/CBF-Kai.ttf   (朱氏楷體)
   fonts/CBF-Li.ttf    (朱氏隸體)
-
-Usage:
-  python3 src/build_fonts.py --sample    # Quick ~120-glyph build for visual tuning
-  python3 src/build_fonts.py             # Full 21,329-glyph build for all 5 fonts
-  python3 src/build_fonts.py --styles ming kai li
 """
 
 import argparse
@@ -27,17 +23,13 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables._g_l_y_f import flagOverlapSimple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cbf_core import STYLES, GlyphDatabase, StyleSpec
+from cbf_ascii_punct import SUPPORTED_CJK_PUNCT, generate_cjk_punctuation, trace_scg_ascii_bitmap
+from cbf_core import STYLES, SCGDatabase, StyleSpec
 from cbf_strokes import generate_glyph_contours
 
 
-# Global worker state for multiprocessing (Linux fork shares memory cleanly)
-_G_DB: GlyphDatabase = None
+_G_DB: SCGDatabase = None
 _G_STYLE: StyleSpec = None
-
-
-def _is_cjk(cp: int) -> bool:
-    return (0x3100 <= cp <= 0x312F) or (0x4E00 <= cp <= 0x9FFF)
 
 
 def _is_ascii(cp: int) -> bool:
@@ -45,14 +37,19 @@ def _is_ascii(cp: int) -> bool:
 
 
 def _worker_build_batch(cps: List[int]) -> List[Tuple[int, List[List[Tuple[int, int]]], int]]:
-    """Build TrueType contours for a batch of codepoints in a worker process."""
     results = []
     for cp in cps:
-        strokes = _G_DB.get_char_strokes(cp)
-        cjk = _is_cjk(cp)
-        asc = _is_ascii(cp)
-        contours = generate_glyph_contours(strokes, _G_STYLE, is_cjk=cjk, is_ascii=asc)
-        adv = 500 if asc else 1000
+        if _is_ascii(cp):
+            hex_bmp = _G_DB.ascii_bmps.get(cp)
+            contours = trace_scg_ascii_bitmap(hex_bmp, _G_STYLE) if hex_bmp else []
+            adv = 500
+        elif cp in SUPPORTED_CJK_PUNCT:
+            contours = generate_cjk_punctuation(cp, _G_STYLE)
+            adv = 1000
+        else:
+            strokes = _G_DB.get_char_strokes(cp)
+            contours = generate_glyph_contours(strokes, _G_STYLE, is_cjk=True, is_ascii=False)
+            adv = 1000
         results.append((cp, contours, adv))
     return results
 
@@ -67,16 +64,14 @@ def _contours_to_ttglyph(contours: List[List[Tuple[int, int]]]):
             pen.lineTo(pt)
         pen.closePath()
     g = pen.glyph()
-    # Mark overlapping stroke contours with TrueType OVERLAP_SIMPLE for clean rendering
     if g.numberOfContours > 1 and hasattr(g, "flags") and len(g.flags) > 0:
         g.flags[0] |= flagOverlapSimple
     return g
 
 
 def _make_notdef_glyph():
-    """Standard .notdef hollow rectangle."""
     outer = [(100, 0), (100, 780), (600, 780), (600, 0)]
-    inner = [(160, 60), (540, 60), (540, 720), (160, 720)]  # CCW hole
+    inner = [(160, 60), (540, 60), (540, 720), (160, 720)]
     pen = TTGlyphPen(None)
     for c in (outer, inner):
         pen.moveTo(c[0])
@@ -87,7 +82,7 @@ def _make_notdef_glyph():
 
 
 def build_single_font(
-    db: GlyphDatabase,
+    db: SCGDatabase,
     style: StyleSpec,
     codepoints: List[int],
     out_path: str,
@@ -98,7 +93,6 @@ def build_single_font(
     _G_DB = db
     _G_STYLE = style
 
-    # Batch codepoints across worker processes
     glyph_order = [".notdef", "space"]
     cmap: Dict[int, str] = {0x0020: "space"}
     glyf_map = {
@@ -125,7 +119,6 @@ def build_single_font(
         cmap[cp] = gname
         g = _contours_to_ttglyph(contours)
         glyf_map[gname] = g
-        # Compute left side bearing (xMin if non-empty else 0)
         if g.numberOfContours > 0:
             g.recalcBounds(None)
             lsb = g.xMin
@@ -133,7 +126,6 @@ def build_single_font(
             lsb = 0
         metrics[gname] = (adv, lsb)
 
-    # Assemble TrueType font with FontBuilder
     fb = FontBuilder(1000, isTTF=True)
     fb.setupGlyphOrder(glyph_order)
     fb.setupCharacterMap(cmap)
@@ -141,34 +133,32 @@ def build_single_font(
     fb.setupHorizontalMetrics(metrics)
     fb.setupHorizontalHeader(ascent=880, descent=-120, lineGap=0)
 
-    # Multilingual name table (English + Traditional Chinese)
     desc = (
-        f"Parametric CJK font generated following Chu Bong-Foo's "
-        f"《倉頡輸入法與中文字形產生器》 (CL=0x{style.cl_byte:02X}). "
-        f"Component skeletons derived from GlyphWiki (CC0/permissive)."
+        f"Parametric CJK font built directly from Chu Bong-Foo's SCG.EXE "
+        f"(cbflabs.com/down/show.php?id=62&down=1) and 《倉頡輸入法與中文字形產生器》 "
+        f"(CL=0x{style.cl_byte:02X})."
     )
     fb.setupNameTable({
         "familyName": {"en": style.name_en, "zh-TW": style.name_zh},
         "styleName": {"en": "Regular", "zh-TW": "標準"},
-        "uniqueFontIdentifier": f"1.000;CBF;{style.ps_name}",
+        "uniqueFontIdentifier": f"2.000;CBF-SCG;{style.ps_name}",
         "fullName": {"en": f"{style.name_en} Regular", "zh-TW": style.name_zh},
-        "version": "Version 1.000",
+        "version": "Version 2.000 (SCG.EXE Vector)",
         "psName": style.ps_name,
-        "manufacturer": "CBF Five-Font Generator",
-        "designer": "Based on Chu Bong-Foo (朱邦復) 《倉頡輸入法與中文字形產生器》",
+        "manufacturer": "CBF Five-Font Generator (SCG.EXE Edition)",
+        "designer": "Based on Chu Bong-Foo (朱邦復) SCG.EXE & 《倉頡輸入法與中文字形產生器》",
         "description": desc,
     })
 
-    # OS/2 table with CJK Unicode ranges & Big5/GB codepages
     fb.setupOS2(
         sTypoAscender=880,
         sTypoDescender=-120,
         sTypoLineGap=0,
         usWinAscent=920,
         usWinDescent=160,
-        fsSelection=0x0040,  # Regular
-        ulCodePageRange1=(1 << 0) | (1 << 18) | (1 << 20),  # Latin1 + Simplified + Traditional (Big5)
-        ulUnicodeRange2=(1 << 27),  # CJK Unified Ideographs
+        fsSelection=0x0040,
+        ulCodePageRange1=(1 << 0) | (1 << 18) | (1 << 20),
+        ulUnicodeRange2=(1 << 27),
         achVendID="CBFG",
     )
     fb.setupPost()
@@ -182,40 +172,40 @@ def build_single_font(
 
 SAMPLE_TEXT = (
     "永明黑圓楷隸國龍倉頡書道風水木火土心戈也一二三大口女"
-    "中華文字基因產生器輸入法橫直撇捺鉤點磔起承轉合天龍電腦"
-    "日月金木水火土竹戈十大中一弓人心手口尸廿山女田難卜重"
-    "山水之間有清風明月，筆墨神韻藏於結構比例。！：「」"
+    "鬼面日曰學體產起中華文字基因產生器輸入法橫直撇捺鉤點磔起承轉合"
+    "鬱龜鸞齉鳳麟鶴鑿矗鑫森淼焱垚皮公圣豸椔巴分才"
+    "！：，。「」『』（ ）—…《》、？；"
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 )
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build CBF Ming/Hei/Yuan/Kai/Li TrueType fonts")
+    parser = argparse.ArgumentParser(description="Build CBF Ming/Hei/Yuan/Kai/Li fonts from SCG.EXE")
     parser.add_argument("--styles", nargs="+", default=["ming", "hei", "yuan", "kai", "li"],
                         choices=list(STYLES.keys()))
     parser.add_argument("--sample", action="store_true",
-                        help="Build compact ~160-glyph test fonts for fast visual inspection")
+                        help="Quick ~180-glyph test build for visual inspection")
     parser.add_argument("--workers", type=int, default=min(16, os.cpu_count() or 4))
     parser.add_argument("--outdir", default=None)
     args = parser.parse_args()
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    cache_path = os.path.join(root, "data", "gw_cache.json")
-    cj5_path = os.path.join(root, "data", "cangjie5.base.dict.yaml")
+    db_path = os.path.join(root, "data", "scg_strokes.json")
     outdir = args.outdir or os.path.join(root, "fonts_sample" if args.sample else "fonts")
 
-    t_load = time.time()
-    db = GlyphDatabase(cache_path, cj5_path)
-    print(f"Loaded database: {len(db.targets)} codepoints, {len(db.glyphs)} components ({time.time()-t_load:.2f}s)")
+    t0 = time.time()
+    db = SCGDatabase(db_path)
+    print(f"Loaded SCG.EXE vector DB: {len(db.char_to_code)} CJK chars, {len(db.ascii_bmps)} ASCII ({time.time()-t0:.2f}s)")
 
+    all_cps = set(db.char_to_code.keys()) | set(db.ascii_bmps.keys()) | set(SUPPORTED_CJK_PUNCT)
     if args.sample:
-        cps = sorted({ord(ch) for ch in SAMPLE_TEXT if ord(ch) in db.targets})
+        cps = sorted({ord(ch) for ch in SAMPLE_TEXT if ord(ch) in all_cps})
     else:
-        cps = sorted(db.targets.keys())
+        cps = sorted(all_cps)
 
     for skey in args.styles:
         style = STYLES[skey]
-        fname = f"CBF-{skey.capitalize()}.ttf"
+        fname = f"CBF-SCG-{skey.capitalize()}.ttf"
         build_single_font(db, style, cps, os.path.join(outdir, fname), workers=args.workers)
 
 
