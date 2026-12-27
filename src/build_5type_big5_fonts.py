@@ -483,15 +483,15 @@ EXTRA_DECOMP = {
     "u7968": [("u897f", 16, 4, 184, 78),  ("u793a", 12, 86, 188, 196)],   # 票 = 西 + 示
     "u5405": [("u53e3", 10, 24, 94, 176), ("u53e3", 106, 24, 190, 176)],  # 吅 = 口 + 口
     "u27fb7": [("u53e3", 28, 12, 168, 80), ("u6b62", 18, 86, 180, 192)],  # ⻊ (足字旁) = 口 + 止 (clean narrow foot radical!)
-    "u8209": [("u8207", 10, 4, 190, 128), ("u624b", 26, 126, 174, 196)],  # 舉 = 與 + 手
-    "u7a0b": [("u79be", 6, 8, 86, 192),   ("u5448", 92, 12, 194, 192)],   # 程 = 禾 + 呈
-    "u7f6e": [("u7f52", 14, 4, 186, 50),  ("u76f4", 16, 66, 184, 196)],   # 置 = 罒 + 直
-    "u7f72": [("u7f52", 14, 4, 186, 48),  ("u8005", 14, 62, 186, 196)],   # 署 = 罒 + 者
-    "u752c": [("u4e86", 40, 4, 160, 56),  ("u7528", 22, 58, 178, 196)],   # 甬 = top + 用
-    "u52c7": [("u752c", 22, 4, 178, 122), ("u529b", 20, 122, 180, 196)],  # 勇 = 甬 + 力
-    "u8aa6": [("u8a00", 8, 12, 86, 190),  ("u752c", 90, 8, 192, 194)],    # 誦 = 言 + 甬
-    "u5ea6": [("u5e7f", 4, 4, 196, 196),  ("u5eff", 44, 42, 184, 114), ("u53c8", 44, 114, 184, 194)],  # 度 = 广 + 廿 + 又
-    "u982d": [("u8c46", 12, 34, 92, 166), ("u9801", 100, 22, 190, 188)],  # 頭 = 豆 + 頁 (balanced 46/54 proportion!)
+    "u8209": [("_yu_ju", 16, 14, 184, 138), ("u624b", 40, 106, 160, 190)],  # 舉 = 與(flared 八) + nestled 手!
+    "u7a0b": [("u79be", 14, 16, 90, 184), ("u5448", 96, 20, 186, 184)],    # 程 = 禾 + 呈
+    "u7f6e": [("u7f52", 24, 14, 176, 56), ("u76f4", 24, 68, 176, 186)],    # 置 = 罒 + 直
+    "u7f72": [("u7f52", 24, 14, 176, 54), ("u8005", 24, 64, 176, 186)],    # 署 = 罒 + 者
+    "u752c": [("u4e86", 44, 12, 156, 58), ("u7528", 28, 60, 172, 188)],    # 甬 = top + 用
+    "u52c7": [("u752c", 28, 12, 172, 120), ("u529b", 26, 122, 174, 188)],  # 勇 = 甬 + 力
+    "u8aa6": [("u8a00", 16, 18, 88, 184), ("u752c", 94, 16, 184, 186)],    # 誦 = 言 + 甬
+    "u5ea6": [("u5e7f", 14, 14, 186, 186), ("u5eff", 52, 48, 178, 114), ("u53c8", 52, 114, 178, 186)],  # 度 = 广 + 廿 + 又
+    "u982d": [("u8c46", 18, 36, 92, 164), ("u9801", 100, 22, 184, 186)],   # 頭 = 豆 + 頁 (exact native height & width!)
 }
 
 
@@ -627,7 +627,34 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
         if rad_u not in bank and tgt_u in bank:
             bank[rad_u] = bank[tgt_u]
 
-    # 5. For Caoshu/Kaishu, do NOT replace cdp-8be8 (bent-tail 電 bottom) with straight 申!
+    # 5. Build flared-leg `_yu_ju` (與 with spreading 八 legs) for authentic nestled 舉 (與 + 手)!
+    if "u8207" in bank:
+        yu_shapes = group_outer_with_holes(bank["u8207"])
+        if script_key == "kaishu" and len(yu_shapes) == 3:
+            # Shape 0 = top 𦥑+与+bar, Shape 1 = right leg, Shape 2 = left leg -> flare legs cleanly outside 手!
+            top_cs = yu_shapes[0][0]
+            rleg_cs = [[[x + 95.0, y] for x, y in c] for c in yu_shapes[1][0]]
+            lleg_cs = [[[x - 105.0, y] for x, y in c] for c in yu_shapes[2][0]]
+            bank["_yu_ju"] = top_cs + rleg_cs + lleg_cs
+        elif script_key == "caoshu" and len(yu_shapes) == 4:
+            top_cs = yu_shapes[0][0] + yu_shapes[1][0]
+            rleg_cs = [[[x + 110.0, y] for x, y in c] for c in yu_shapes[2][0]]
+            lleg_cs = [[[x - 125.0, y] for x, y in c] for c in yu_shapes[3][0]]
+            bank["_yu_ju"] = top_cs + rleg_cs + lleg_cs
+        elif script_key in ("jinwen", "xiaozhuan") and len(yu_shapes) == 6:
+            # Shapes 0..3 = top hands, Shapes 4..5 = bottom two hands -> flare slightly outward
+            top_cs = [c for s in yu_shapes[:4] for c in s[0]]
+            s4, s5 = yu_shapes[4], yu_shapes[5]
+            c4 = 0.5 * (s4[1][0] + s4[1][2])
+            c5 = 0.5 * (s5[1][0] + s5[1][2])
+            dx4, dx5 = (85.0, -85.0) if c4 > c5 else (-85.0, 85.0)
+            b4 = [[[x + dx4, y] for x, y in c] for c in s4[0]]
+            b5 = [[[x + dx5, y] for x, y in c] for c in s5[0]]
+            bank["_yu_ju"] = top_cs + b4 + b5
+        else:
+            bank["_yu_ju"] = bank["u8207"]
+
+    # 6. For Caoshu/Kaishu, do NOT replace cdp-8be8 (bent-tail 電 bottom) with straight 申!
     #    Ancient scripts (Jiagu/Jinwen/Xiaozhuan) historically use lightning-bolt 申 for 電;
     #    Kaishu & Caoshu render authentic bent-tail 乚 via historical_strokes.py!
     if script_key in ("caoshu", "kaishu"):
@@ -833,11 +860,12 @@ def _compose_gw_node(
         tx0, ty0, tx1, ty1 = _ttf_box_from_gw(gx0, gy0, gx1, gy1)
         return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=(depth > 0), target_sw=tgt_sw), 1, 0
 
-    # 2. Extra high-frequency 2-part decompositions (召/奇/丕/圭/音/昌/完/肖...)
+    # 2. Extra high-frequency 2-part decompositions (召/奇/丕/圭/音/昌/完/肖/頭/舉...)
     if depth < 8 and base in EXTRA_DECOMP:
-        # Respect variant bbox if `gname` is a positional variant (e.g. u8096-02 right-肖)!
+        # Respect variant bbox ONLY when used as a positional sub-component (depth > 0),
+        # NEVER at depth == 0 where `-t`/`-j` is just the whole-glyph regional variant!
         bx0, by0, bx1, by1 = gx0, gy0, gx1, gy1
-        if gname != base:
+        if depth > 0 and gname != base:
             vbb = _gw_actual_bbox(gname)
             if vbb is not None:
                 bx0 = gx0 + (vbb[0] / 200.0) * (gx1 - gx0)
