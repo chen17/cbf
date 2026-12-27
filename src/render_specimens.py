@@ -31,7 +31,7 @@ def render_comparison(font_dir: str, out_png: str, prefix: str = "CBF-", edition
     # Header
     draw.rectangle([0, 0, W, 86], fill=(28, 32, 42))
     draw.text((36, 16), f"CBF Five-Font Generator ({edition_title}) — Ming / Hei / Yuan / Kai / Li", fill=(255, 255, 255), font=lbl_lg)
-    draw.text((36, 52), "Chu Bong-Foo Parametric Vector Engine (18,617 CJK chars, 100% Big5) & Book 4-Phase (Qi/Cheng/Zhuan/He) Brush Styles", fill=(185, 195, 215), font=lbl_sm)
+    draw.text((36, 52), "Chu Bong-Foo Parametric Vector Engine (100% Big5) & Book 4-Phase (Qi/Cheng/Zhuan/He) Brush Styles", fill=(185, 195, 215), font=lbl_sm)
 
     # Load all 5 generated TTF fonts
     fonts_lg = {}

@@ -6,6 +6,8 @@
   http://cbflabs.com/downsite/book/gif_cg.zip
 - 1992 年原版《倉頡字形產生器》小字庫程式（`SCG.EXE`）：  
   http://cbflabs.com/down/show.php?id=62&down=1
+- 2000 年完整版 128×128 中文字形產生器（`testfont2010.zip`，含完整 `BG` 字身資料庫與 `MOD1/MOD2/MODVEC` 引擎之 `CGB.EXE`）：  
+  http://cbflabs.com/downsite/tec/2010/testfont2010.zip
 - 2010 年中文字形產生器原始碼與字形資料（`fontdata2010-new.zip`）：  
   http://cbflabs.com/downsite/tec/2010/fontdata2010-new.zip
 - 《文傳字庫使用手冊》（`cgpdf.zip`，含 128×128 明黑圓官方樣張與規格說明）：  

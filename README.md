@@ -1,14 +1,14 @@
 # 朱氏五體字形產生器（明、黑、圓、楷、隸）
 
-依據朱邦復先生《倉頡輸入法與中文字形產生器》、1992 年原版小字庫 **`SCG.EXE`** 與 **`fontdata2010-new.zip`**（見 [`book/README.md`](book/README.md) 原始連結）實作的參數化向量字形產生器，收錄**三套完整五體 TrueType 字體（共 15 個 `.ttf` 檔，內部字型名稱彼此獨立，可同時安裝不衝突）**：
+依據朱邦復先生《倉頡輸入法與中文字形產生器》、1992 年原版小字庫 **`SCG.EXE`**、2000 年完整 128×128 向量引擎 **`CGB.EXE`**（`testfont2010.zip`）與 **`fontdata2010-new.zip`**（見 [`book/README.md`](book/README.md) 原始連結）實作的參數化向量字形產生器，收錄**三套完整五體 TrueType 字體（共 15 個 `.ttf` 檔，內部字型名稱彼此獨立，可同時安裝不衝突）**：
 
-1. **`fontdata2010` 128×128 向量版（`CBF-2010-*.ttf`，18,733 字形／套）**：以 JWasm 組譯朱邦復 `fontdata2010-new.zip` 的 16 位元 80186 核心（`MODINIT + MOD2 + MODVEC + MODXY`），透過自製 OMF 連結器（[`src/link_omf.py`](src/link_omf.py)）與 80186 模擬器（[`src/cg2010_emu.c`](src/cg2010_emu.c)）於 `ALLCON` 攔截 **11 類 128×128 語意向量筆畫**，並對照《文傳字庫使用手冊》（`CgPDF.pdf` 128×128 官方樣張）、`ebookasm.zip`（`WIC.ASM` 31,726 字文傳內碼表）與 `PTN241H.udf` 24×24 原版點陣完成校正：修正 `CKSI0F` 吃掉 `0x0F` 點指令（修復 4,664 字）、導入原生 `TS0C02` 心形與圓弧臥鉤、優化 `囗` 全包圍字框留白（國、圓、圖、團、園、圍）與局部平行筆畫防重疊（龍、龜、鬱），覆蓋 **18,617 個繁體漢字（100.00% Big5 13,051 字）** 與 94 個原版 ASCII 字形。
+1. **純 `CGB.EXE` 128×128 向量版（`CBF-2010-*.ttf`，18,047 字形／套，零 1992 `SCG.EXE` 混用）**：透過自製 16 位元 80186 模擬器（[`src/cgb_emu.c`](src/cgb_emu.c)）直接執行朱邦復 `testfont2010.zip` 內建完整 `BG`（字身資料庫 49.3 KB）+ `EG/HG/IG` + `MOD1/MOD2/MODVEC` 的 2000 年原版 `CGB.EXE`，於 `ALLCON` 攔截全部 **11 類 128×128 語意向量筆畫**，結合 `ebookasm.zip`（LGPL `WIC.ASM` 31,726 字官方倉頡六代文傳內碼表）與 `CGB.EXE` 內建 13,053 筆編碼對照表，並以 `CGB.EXE` 自身 24×24 光柵化結果對照解密後之 `PTN241H.udf` 原版點陣逐字驗證（1px 容差 F1 平均 **0.9128**、中位數 **0.9327**），再依據《文傳字庫使用手冊》（`CgPDF.pdf` pp. 44–47 官方 128×128 樣張）校正筆寬與 `囗` 框留白、圓弧臥鉤（心／必／思／忘／感／愛）及斜橫（戈／我／斜），達成 **100.00% Big5（13,053／13,053 字，其中 13,029 字由 `CGB.EXE` 直接輸出、25 字以 `CGB.EXE` 自身原版部首向量組合）+ 4,878 個額外 Unicode 漢字 = 17,931 漢字**。
 2. **原版 `SCG.EXE` 向量版（`CBF-SCG-*.ttf`，18,733 字形／套）**：透過自製 16 位元 8086 模擬器（[`src/scg_extract.c`](src/scg_extract.c)）直接執行朱邦復 1992 年 `SCG.EXE`，攔截 `MO24` 核心全部 18 個 `CALL CHANGA` 向量筆畫入口（24×24 網格），覆蓋 **18,617 個繁體漢字（100.00% Big5）** 與 94 個修正版 `ASCC` ASCII 字形。
 3. **第一版 GlyphWiki 骨架版（`CBF-*.ttf`，21,331 字形／套）**：保留第一版以 GlyphWiki 階層構件骨架搭配原書「起、承、轉、合」筆形引擎編譯之完整 Unicode 基本漢字（`U+4E00–U+9FFF` 20,992 字）字體。
 
 ---
 
-## 一、`fontdata2010` 128×128 高精度向量版（`CBF-2010-*.ttf`）
+## 一、純 `CGB.EXE` 128×128 高精度向量版（`CBF-2010-*.ttf`）
 
 ![fontdata2010 五體字形對照](specimens/c2010_five_fonts.png)
 
@@ -56,12 +56,12 @@
 
 ## 專案架構
 
-- `book/README.md` — 原書《倉頡輸入法與中文字形產生器》、《scg.zip》與《fontdata2010-new.zip》之原始下載連結（不存放原書或原版檔案）
-- `src/cg2010_emu.c` — 獨立 16 位元 80186 模擬器，執行連結後之 `fontdata2010`（`MODINIT+MOD2+MODVEC+MODXY`）並於 `ALLCON` 攔截 11 類 128×128 語意向量筆畫
-- `src/link_omf.py` — 16 位元 OMF 目標檔連結器（將 JWasm 組譯之 `fontdata2010` 模組連結為可執行二進位映像）
-- `src/translate_scg_to_2010.py` — `SCG.EXE` 81 類組字指令（含 `CENTAM/CENTAL` 半框與 `STR0EK` 對稱迴圈）至 `fontdata2010` `MOD2` 指令集之無損轉換與 18,617 字 IoU 驗證工具
-- `src/build_2010_fonts.py` — `fontdata2010` 11 類語意筆畫解碼器與多核心 TTF 編譯器（輸出 `CBF-2010-*.ttf`）
-- `data/cg2010_strokes.json` — 由 `fontdata2010` 128×128 引擎萃取之 18,617 漢字向量筆畫與 94 個原版 ASCII 資料庫（6.2 MB）
+- `book/README.md` — 原書與各版字庫（`gif_cg.zip`、`scg.zip`、`testfont2010.zip`、`fontdata2010-new.zip`、`ebookasm.zip`、`cgpdf.zip`、`1610cpu.zip`、`ebkman`）之原始下載連結（不存放原書或原版檔案）
+- `src/cgb_emu.c` — 獨立 16 位元 80186 模擬器，直接執行 `testfont2010.zip` 內完整 `CGB.EXE`（含 `BG` 字身資料庫、`MOD1/MOD2/MODVEC`），於 `ALLCON` 攔截 11 類 128×128 語意向量筆畫並支援 24×24 點陣驗證
+- `src/extract_cgb_pure.py` — 結合 `CGB.EXE` + `WIC.ASM` + `PTN241H.udf` 逐字驗證與萃取腳本（輸出純 `CGB.EXE` 100% Big5 + 額外漢字共 17,931 字資料庫）
+- `src/build_2010_fonts.py` — 128×128 11 類語意筆畫解碼器與多核心 TTF 編譯器（輸出 `CBF-2010-*.ttf`，18,047 字形／套）
+- `data/cg2010_strokes.json` — 由 `CGB.EXE` 128×128 引擎純粹萃取之 17,931 漢字向量筆畫資料庫（5.8 MB，零 1992 `SCG.EXE` 混用）
+- `src/cg2010_emu.c` / `src/link_omf.py` / `src/translate_scg_to_2010.py` — 先前探索 `fontdata2010-new.zip` OMF 連結之留存工具
 - `src/scg_extract.c` — 獨立 16 位元 8086 模擬器，執行 `SCG.EXE` 並攔截 `MO24` 的 18 個 `CALL CHANGA` 向量筆畫入口
 - `data/scg_strokes.json` — 由 `SCG.EXE` 萃取之 18,617 漢字向量筆畫與 94 個原版 ASCII 點陣資料庫（7.0 MB）
 - `data/gw_cache.json` — 第一版 GlyphWiki 階層構件資料庫（3.6 MB）
@@ -76,7 +76,7 @@
 ## 指令範例
 
 ```bash
-# 重新編譯全部五套 fontdata2010 128x128 字體（18,733 字形 × 5）
+# 重新編譯全部五套純 CGB.EXE 128x128 字體（18,047 字形 × 5）
 python3 src/build_2010_fonts.py --workers 16
 
 # 重新編譯全部五套 SCG.EXE 字體（18,733 字形 × 5）

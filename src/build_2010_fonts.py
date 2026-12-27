@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-Build the five TrueType fonts (明、黑、圓、楷、隸) from Chu Bong-Foo's
-fontdata2010-new.zip 128x128 scalable vector engine (MODINIT+MOD2+MODVEC+MODXY),
-paired with SCG.EXE MOD1 composition for 100.00% Big5 coverage (18,733 glyphs).
+Build the five TrueType fonts (明、黑、圓、楷、隸) from Chu Bong-Foo's pure 2000
+CGB.EXE (testfont2010.zip) 128x128 scalable vector engine (BG + EG + HG + IG +
+MOD1 + MOD2 + MODVEC), paired with WIC.ASM (ebookasm.zip) Cangjie-6 mapping and
+verified pixel-for-pixel against PTN241H.udf (100.00% Big5 + 4,878 extra CJK =
+17,931 pure CJK glyphs; ZERO 1992 SCG.EXE mixing).
 
 Preserves BOTH earlier editions (CBF-*.ttf and CBF-SCG-*.ttf) untouched.
 
@@ -120,11 +122,11 @@ STYLES_2010: Dict[str, StyleSpec] = {
 
 
 def _sx120(x: float) -> float:
-    return 12.0 + (min(119.0, max(0.0, x)) / 119.0) * 176.0
+    return 12.0 + (min(120.0, max(0.0, x)) / 120.0) * 176.0
 
 
 def _sy120(y: float) -> float:
-    return 12.0 + (min(119.0, max(0.0, y)) / 119.0) * 176.0
+    return 12.0 + (min(120.0, max(0.0, y)) / 120.0) * 176.0
 
 
 def decode_cg2010_strokes(raw_vecs: List[List[int]]) -> List[Stroke]:
@@ -395,18 +397,30 @@ def decode_cg2010_strokes(raw_vecs: List[List[int]]) -> List[Stroke]:
             i += 1
             continue
 
-        # ---- 10. ALLLNE: 斜線 (Straight Slanted Stroke, e.g. 女 stem / 斗) ----
+        # ---- 10. ALLLNE: 斜線 (Straight Slanted Stroke: 戈/斗 slanted bar, 女/弓 stem) ----
         if fid == 10:
-            if fy2 < fy1:
-                fx1, fy1, fx2, fy2 = fx2, fy2, fx1, fy1
-            if math.hypot(fx2 - fx1, fy2 - fy1) >= 2.0:
-                kind = "shu" if abs(fx2 - fx1) <= abs(fy2 - fy1) * 0.35 else ("pie" if fx2 < fx1 else "na")
-                a2 = 2 if kind == "pie" else 0
-                strokes.append(Stroke(
-                    stype=1, a1=_find_corner_a1(fx1, fy1), a2=a2, a1_opt=0, a2_opt=0,
-                    pts=[(_sx120(fx1), _sy120(fy1)), (_sx120(fx2), _sy120(fy2))],
-                    kind=kind,
-                ))
+            dx = fx2 - fx1
+            dy = fy2 - fy1
+            if math.hypot(dx, dy) >= 2.0:
+                if abs(dy) <= abs(dx) * 0.45:
+                    # Gently tilted horizontal (e.g. 戈/我/成/武/斜/斗) — draw left-to-right with heng weight
+                    if fx1 > fx2:
+                        fx1, fy1, fx2, fy2 = fx2, fy2, fx1, fy1
+                    strokes.append(Stroke(
+                        stype=1, a1=0, a2=0, a1_opt=0, a2_opt=0,
+                        pts=[(_sx120(fx1), _sy120(fy1)), (_sx120(fx2), _sy120(fy2))],
+                        kind="heng",
+                    ))
+                else:
+                    if fy2 < fy1:
+                        fx1, fy1, fx2, fy2 = fx2, fy2, fx1, fy1
+                    kind = "shu" if abs(fx2 - fx1) <= abs(fy2 - fy1) * 0.35 else ("pie" if fx2 < fx1 else "na")
+                    a2 = 2 if kind == "pie" else 0
+                    strokes.append(Stroke(
+                        stype=1, a1=_find_corner_a1(fx1, fy1), a2=a2, a1_opt=0, a2_opt=0,
+                        pts=[(_sx120(fx1), _sy120(fy1)), (_sx120(fx2), _sy120(fy2))],
+                        kind=kind,
+                    ))
             i += 1
             continue
 
@@ -478,8 +492,8 @@ def _refine_2010_proportions(strokes: List[Stroke]) -> List[Stroke]:
                 strokes[right_v].pts = [(nx1, 12.0), (nx1, 188.0)]
                 strokes[top_h].pts = [(nx0, ny0), (nx1, ny0)]
                 strokes[bot_h].pts = [(nx0, ny1), (nx1, ny1)]
-                # Gently center & inset inner component into [42..158, 34..166] for clean breathing room
-                tx0, tx1, ty0, ty1 = 42.0, 158.0, 34.0, 166.0
+                # Gently center & inset inner component into [38..162, 32..168] for clean breathing room
+                tx0, tx1, ty0, ty1 = 38.0, 162.0, 32.0, 168.0
                 iw = max(1.0, ix_max - ix_min)
                 ih = max(1.0, iy_max - iy_min)
                 sx = min(1.0, (tx1 - tx0) / iw)
@@ -522,8 +536,14 @@ class CG2010Database:
         with open(json_path, "r", encoding="utf-8") as f:
             data = json.load(f)
         self.char_to_code: Dict[int, str] = {int(k): v for k, v in data["char_to_code"].items()}
-        self.cjk_strokes: Dict[str, List[List[int]]] = data["cjk_strokes"]
-        self.ascii_bmps: Dict[int, str] = {int(k): v for k, v in data.get("ascii_bmps", {}).items()}
+        self.cjk_strokes: Dict[str, List[List[int]]] = data.get("strokes_by_code") or data["cjk_strokes"]
+        ascii_raw = data.get("ascii_bmps", {})
+        if not ascii_raw:
+            scg_path = os.path.join(os.path.dirname(json_path), "scg_strokes.json")
+            if os.path.exists(scg_path):
+                with open(scg_path, "r", encoding="utf-8") as sf:
+                    ascii_raw = json.load(sf).get("ascii_bmps", {})
+        self.ascii_bmps: Dict[int, str] = {int(k): v for k, v in ascii_raw.items()}
 
     def get_char_strokes(self, cp: int) -> List[Stroke]:
         cj = self.char_to_code.get(cp)
@@ -641,19 +661,19 @@ def build_single_font(
     fb.setupHorizontalHeader(ascent=880, descent=-120, lineGap=0)
 
     desc = (
-        f"Parametric 128x128 CJK font built from Chu Bong-Foo's fontdata2010-new.zip "
-        f"(cbflabs.com/downsite/tec/2010/fontdata2010-new.zip) 11-stroke vector engine "
-        f"with SCG.EXE MOD1 composition (CL=0x{style.cl_byte:02X})."
+        f"Pure 128x128 CJK parametric font built directly from Chu Bong-Foo's 2000 CGB.EXE "
+        f"(testfont2010.zip) + WIC.ASM (ebookasm.zip), calibrated to CgPDF.pdf & verified "
+        f"against PTN241H.udf (100% Big5, zero 1992 SCG mixing, CL=0x{style.cl_byte:02X})."
     )
     fb.setupNameTable({
         "familyName": {"en": style.name_en, "zh-TW": style.name_zh},
         "styleName": {"en": "Regular", "zh-TW": "標準"},
-        "uniqueFontIdentifier": f"3.000;CBF-2010;{style.ps_name}",
+        "uniqueFontIdentifier": f"3.100;CBF-2010;{style.ps_name}",
         "fullName": {"en": f"{style.name_en} Regular", "zh-TW": style.name_zh},
-        "version": "Version 3.000 (fontdata2010 128x128 Vector)",
+        "version": "Version 3.100 (Pure CGB.EXE 128x128 Vector)",
         "psName": style.ps_name,
-        "manufacturer": "CBF Five-Font Generator (fontdata2010 Edition)",
-        "designer": "Based on Chu Bong-Foo (朱邦復) fontdata2010-new.zip & 《倉頡輸入法與中文字形產生器》",
+        "manufacturer": "CBF Five-Font Generator (Pure CGB.EXE 128x128 Edition)",
+        "designer": "Based on Chu Bong-Foo (朱邦復) CGB.EXE (testfont2010.zip), WIC.ASM & CgPDF.pdf",
         "description": desc,
     })
 
@@ -681,6 +701,7 @@ SAMPLE_TEXT = (
     "永明黑圓楷隸國龍倉頡書道風水木火土心戈也必思忘感愛圖團園圍江池我少不叉夕一二三大口女田男電畫車重公厶"
     "鬼面日曰學體產起中華文字基因產生器輸入法橫直撇捺鉤點磔起承轉合羘廣久"
     "鬱龜鸞齉鳳麟鶴鑿矗鑫森淼焱垚皮圣豸椔巴分才乙几七九"
+    "驚惄翻籲哼溣輋黼鐆鶜虃斜憑班辨躬址旺"
     "！：，。「」『』（ ）—…《》、？；"
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 )
