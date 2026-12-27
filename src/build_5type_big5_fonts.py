@@ -709,7 +709,7 @@ def _gw_lookup(name: str, gw_glyphs: Dict[str, str]) -> str:
         if k:
             return k
     base = strip_gw_variant(no_at)
-    for cand in (base, f"{base}-t", f"{base}-j", f"{base}-g"):
+    for cand in (base, f"{base}-t", f"{base}-j", f"{base}-g", f"{base}-tv01", f"{base}-01"):
         k = gw_glyphs.get(cand)
         if k:
             return k
@@ -932,7 +932,8 @@ def _compose_gw_node(
         return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=(depth > 0), target_sw=tgt_sw), 1, 0
 
     # 2. Extra high-frequency 2-part decompositions (召/奇/丕/圭/音/昌/完/肖/頭/舉/⻊/甬...)
-    if depth < 8 and base in EXTRA_DECOMP:
+    #    For Kaishu, let u27fb7 (⻊) use GlyphWiki's real upward-提 foot-radical skeleton via Kaishu brush!
+    if depth < 8 and base in EXTRA_DECOMP and not (_G_SCRIPT == "kaishu" and base == "u27fb7"):
         bx0, by0, bx1, by1 = gx0, gy0, gx1, gy1
         if depth > 0 and is_pos:
             vbb = _gw_actual_bbox(gname)
@@ -992,10 +993,13 @@ def _compose_gw_node(
             # Automatic non-overlapping horizontal gutter for 2-part side-by-side glyphs (e.g. 頭 = 豆 + 頁,
             # 頂/項/願 = * + 頁) where a sweeping 撇/捺 caused positional variant bboxes to collide!
             ENCL_BASES = {"u56d7", "u5e7f", "u5382", "u7592", "u8fb6", "u8fb5", "u2ecc", "u5ef4", "u9580", "u5182", "u52f9", "u531a", "u5b80", "u5196"}
+            def _is_composed_leaf(cb: str) -> bool:
+                return cb in _G_BANK or (cb in EXTRA_DECOMP and not (_G_SCRIPT == "kaishu" and cb == "u27fb7"))
+
             if len(parsed_comps) == 2 and not has_wei_frame and not has_tl_frame and not has_chuo_frame:
                 eff = []
                 for cx0, cy0, cx1, cy1, cname, cbase in parsed_comps:
-                    if cname != cbase and (cbase in _G_BANK or cbase in EXTRA_DECOMP):
+                    if cname != cbase and _is_composed_leaf(cbase):
                         vbb = _gw_actual_bbox(cname)
                         if vbb is not None:
                             ex0 = cx0 + (vbb[0] / 200.0) * (cx1 - cx0)
@@ -1011,8 +1015,8 @@ def _compose_gw_node(
                 ca_x, cb_x = 0.5 * (a0 + a1), 0.5 * (b0 + b1)
                 if (
                     v_ov / min_h > 0.55
-                    and (parsed_comps[0][5] in _G_BANK or parsed_comps[0][5] in EXTRA_DECOMP)
-                    and (parsed_comps[1][5] in _G_BANK or parsed_comps[1][5] in EXTRA_DECOMP)
+                    and _is_composed_leaf(parsed_comps[0][5])
+                    and _is_composed_leaf(parsed_comps[1][5])
                     and parsed_comps[0][5] not in ENCL_BASES
                     and parsed_comps[1][5] not in ENCL_BASES
                     and abs(ca_x - cb_x) > 35.0
