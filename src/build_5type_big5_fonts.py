@@ -341,10 +341,12 @@ def remap_contours_to_box(
     th = max(12.0, ty1 - ty0)
     sx = tw / bw
     sy = th / bh
-    # Preserve natural proportions on very thin/flat shapes (e.g. 一, 丨, Jiagu/Jinwen 十, Caoshu 辶)
+    # Preserve natural proportions on very thin/flat/compact shapes (e.g. 一, 丨, Jiagu/Jinwen 十 & 丁, Caoshu 辶)
     if bw < 180.0 and sx > sy * 1.05:
         sx = sy * 1.05
     if bh < 240.0 and sy > sx * 1.10:
+        sy = sx * 1.10
+    if bw < 280.0 and bh < 360.0 and sy > sx * 1.10:
         sy = sx * 1.10
     cx_src = 0.5 * (mnx + mxx)
     cy_src = 0.5 * (mny + mxy)
@@ -489,6 +491,7 @@ EXTRA_DECOMP = {
     "u52c7": [("u752c", 22, 4, 178, 122), ("u529b", 20, 122, 180, 196)],  # 勇 = 甬 + 力
     "u8aa6": [("u8a00", 8, 12, 86, 190),  ("u752c", 90, 8, 192, 194)],    # 誦 = 言 + 甬
     "u5ea6": [("u5e7f", 4, 4, 196, 196),  ("u5eff", 44, 42, 184, 114), ("u53c8", 44, 114, 184, 194)],  # 度 = 广 + 廿 + 又
+    "u982d": [("u8c46", 12, 34, 92, 166), ("u9801", 100, 22, 190, 188)],  # 頭 = 豆 + 頁 (balanced 46/54 proportion!)
 }
 
 
@@ -797,6 +800,20 @@ def _compose_gw_node(
     # Use authentic handwritten ⻗ (雨頭 from 雲/霜) whenever 雨 appears as a top radical!
     bank_key = "_rain_top" if (base == "u96e8" and (gname != base or depth > 0) and "_rain_top" in _G_BANK) else base
     if bank_key in _G_BANK:
+        # Special tall proportion for outer 囗 frame (matches Chu's native 國/圍/園/困 h/w ≈ 1.18–1.20!)
+        if base == "u56d7":
+            if _G_SCRIPT == "kaishu":
+                fx0, fy0, fx1, fy1 = 30.0, 16.0, 170.0, 184.0
+            elif _G_SCRIPT == "caoshu":
+                fx0, fy0, fx1, fy1 = 30.0, 20.0, 170.0, 180.0
+            else:
+                fx0, fy0, fx1, fy1 = 28.0, 18.0, 172.0, 182.0
+            rx0 = gx0 + (fx0 / 200.0) * (gx1 - gx0)
+            ry0 = gy0 + (fy0 / 200.0) * (gy1 - gy0)
+            rx1 = gx0 + (fx1 / 200.0) * (gx1 - gx0)
+            ry1 = gy0 + (fy1 / 200.0) * (gy1 - gy0)
+            tx0, ty0, tx1, ty1 = _ttf_box_from_gw(rx0, ry0, rx1, ry1)
+            return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
         # Special anchor for Caoshu flowing bottom 辶 sweep (avoid stretching into full vertical box!)
         if _G_SCRIPT == "caoshu" and base in ("u8fb6", "u8fb5", "u2ecc"):
             rx0, ry0, rx1, ry1 = gx0, gy0 + 0.56 * (gy1 - gy0), gx1, gy1
@@ -851,9 +868,7 @@ def _compose_gw_node(
             out_cs = []
             nh = np_ = 0
             # Detect outer 囗 / 广 / 厂 / 疒 enclosure sibling so interior components get clean breathing margin
-            comp_bases = [strip_gw_variant(cl.split(":")[7]) for cl in comp_lines if len(cl.split(":")) >= 8]
-            has_wei_frame = "u56d7" in comp_bases
-            has_tl_frame = any(cb in ("u5e7f", "u5382", "u7592") for cb in comp_bases)
+            parsed_comps = []
             for cl in comp_lines:
                 ps = cl.split(":")
                 if len(ps) < 8:
@@ -861,12 +876,61 @@ def _compose_gw_node(
                 cx0, cy0, cx1, cy1 = float(ps[3]), float(ps[4]), float(ps[5]), float(ps[6])
                 cname = ps[7]
                 cbase = strip_gw_variant(cname)
+                parsed_comps.append([cx0, cy0, cx1, cy1, cname, cbase])
+
+            comp_bases = [c[5] for c in parsed_comps]
+            has_wei_frame = "u56d7" in comp_bases
+            has_tl_frame = any(cb in ("u5e7f", "u5382", "u7592") for cb in comp_bases)
+
+            # Automatic non-overlapping horizontal gutter for 2-part side-by-side glyphs (e.g. 頭 = 豆 + 頁,
+            # 頂/項/願 = * + 頁) where a sweeping 撇/捺 caused positional variant bboxes to collide!
+            ENCL_BASES = {"u56d7", "u5e7f", "u5382", "u7592", "u8fb6", "u8fb5", "u2ecc", "u5ef4", "u9580", "u5182", "u52f9", "u531a", "u5b80", "u5196"}
+            if len(parsed_comps) == 2 and not has_wei_frame and not has_tl_frame:
+                eff = []
+                for cx0, cy0, cx1, cy1, cname, cbase in parsed_comps:
+                    if cname != cbase and cbase in _G_BANK:
+                        vbb = _gw_actual_bbox(cname)
+                        if vbb is not None:
+                            ex0 = cx0 + (vbb[0] / 200.0) * (cx1 - cx0)
+                            ey0 = cy0 + (vbb[1] / 200.0) * (cy1 - cy0)
+                            ex1 = cx0 + (vbb[2] / 200.0) * (cx1 - cx0)
+                            ey1 = cy0 + (vbb[3] / 200.0) * (cy1 - cy0)
+                            eff.append((ex0, ey0, ex1, ey1))
+                            continue
+                    eff.append((cx0, cy0, cx1, cy1))
+                (a0, ay0, a1, ay1), (b0, by0, b1, by1) = eff
+                v_ov = min(ay1, by1) - max(ay0, by0)
+                min_h = max(1.0, min(ay1 - ay0, by1 - by0))
+                ca_x, cb_x = 0.5 * (a0 + a1), 0.5 * (b0 + b1)
+                if (
+                    v_ov / min_h > 0.55
+                    and parsed_comps[0][5] in _G_BANK
+                    and parsed_comps[1][5] in _G_BANK
+                    and parsed_comps[0][5] not in ENCL_BASES
+                    and parsed_comps[1][5] not in ENCL_BASES
+                    and abs(ca_x - cb_x) > 35.0
+                ):
+                    li, ri = (0, 1) if ca_x < cb_x else (1, 0)
+                    lx0, ly0, lx1, ly1 = eff[li]
+                    rx0, ry0, rx1, ry1 = eff[ri]
+                    if lx1 > rx0 - 6.0 and lx0 < rx0 - 15.0 and lx1 < rx1 - 15.0:
+                        mid = 0.5 * (lx1 + rx0)
+                        # Push left child right-edge to mid-4 and right child left-edge to mid+4 by adjusting outer box!
+                        new_lx1 = max(lx0 + 36.0, mid - 4.0)
+                        new_rx0 = min(rx1 - 36.0, mid + 4.0)
+                        # Direct clean boxes (strip variant suffix so it maps directly into adjusted non-overlapping box!)
+                        parsed_comps[li][0], parsed_comps[li][1], parsed_comps[li][2], parsed_comps[li][3] = lx0, ly0, new_lx1, ly1
+                        parsed_comps[li][4] = parsed_comps[li][5]
+                        parsed_comps[ri][0], parsed_comps[ri][1], parsed_comps[ri][2], parsed_comps[ri][3] = new_rx0, ry0, rx1, ry1
+                        parsed_comps[ri][4] = parsed_comps[ri][5]
+
+            for cx0, cy0, cx1, cy1, cname, cbase in parsed_comps:
                 if has_wei_frame and cbase != "u56d7":
-                    # Gentle inset inside handwritten 囗 frame (matches native 因/園/國 spacing!)
-                    cx0 = max(cx0, 38.0)
-                    cx1 = min(cx1, 162.0)
-                    cy0 = max(cy0, 32.0)
-                    cy1 = min(cy1, 148.0 if _G_SCRIPT == "kaishu" else 160.0)
+                    # Tall balanced inset inside handwritten 囗 frame (matches native 國/圍/園 spacing!)
+                    cx0 = max(cx0, 44.0)
+                    cx1 = min(cx1, 156.0)
+                    cy0 = max(cy0, 30.0)
+                    cy1 = min(cy1, 154.0 if _G_SCRIPT == "kaishu" else 160.0)
                 elif has_tl_frame and cbase not in ("u5e7f", "u5382", "u7592"):
                     # Keep interior safely clear of sweeping left leg & top roof of 广/厂/疒!
                     cx0 = max(cx0, 56.0)
