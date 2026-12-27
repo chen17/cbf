@@ -471,7 +471,7 @@ EXTRA_DECOMP = {
     "u8096": [("u5c0f", 24, 4, 176, 68),  ("u6708", 34, 72, 166, 196)],   # 肖 = 小 + 月
     "u5442": [("u53e3", 38, 6, 162, 86),  ("u53e3", 24, 104, 176, 194)],  # 呂 = 口 + 口
     "u543e": [("u4e94", 20, 6, 180, 108), ("u53e3", 32, 118, 168, 194)],  # 吾 = 五 + 口
-    "u5448": [("u53e3", 36, 6, 164, 82),  ("u738b", 18, 92, 182, 194)],   # 呈 = 口 + 王
+    "u5448": [("u53e3", 44, 18, 156, 74), ("u738b", 22, 88, 178, 184)],    # 呈 = compact 口 + tall bold 王
     "u5408": [("u4eba", 12, 4, 188, 86),  ("u4e00", 48, 84, 152, 102), ("u53e3", 34, 114, 166, 194)],  # 合
     "u53e4": [("u5341", 12, 4, 188, 104), ("u53e3", 32, 110, 168, 194)],  # 古
     "u5360": [("u535c", 24, 4, 176, 104), ("u53e3", 28, 110, 172, 194)],  # 占
@@ -490,7 +490,7 @@ EXTRA_DECOMP = {
     "u5405": [("u53e3", 10, 24, 94, 176), ("u53e3", 106, 24, 190, 176)],  # 吅 = 口 + 口
     "u27fb7": [("u53e3", 28, 12, 168, 80), ("u6b62", 18, 86, 180, 192)],  # ⻊ (足字旁) = 口 + 止 (clean narrow foot radical!)
     "u8209": [("_yu_ju", 16, 14, 184, 138), ("u624b", 40, 106, 160, 190)],  # 舉 = 與(flared 八) + nestled 手!
-    "u7a0b": [("u79be", 14, 16, 90, 184), ("u5448", 96, 20, 186, 184)],    # 程 = 禾 + 呈
+    "u7a0b": [("_he_left", 16, 18, 86, 184), ("u5448", 94, 24, 186, 178)], # 程 = narrow 禾L + balanced 呈
     "u7f6e": [("u7f52", 24, 14, 176, 56), ("u76f4", 24, 68, 176, 186)],    # 置 = 罒 + 直
     "u7f72": [("u7f52", 24, 14, 176, 54), ("u8005", 24, 64, 176, 186)],    # 署 = 罒 + 者
     "u52c7": [("u752c-j", 28, 10, 172, 122), ("u529b", 24, 122, 176, 188)],  # 勇 = real 甬 (マ+用) + 力
@@ -568,11 +568,15 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
                 ex = extract_shape_indices(bank[du], idxs)
                 if ex:
                     bank[rad_u] = ex
-        # Narrow handwritten 車 left radical from 轉 (for 軟/較/輪/輸/輔...)
+        # Narrow handwritten 車 left radical from 轉, and narrow 禾 left radical from 稼
         if f"u{ord('轉'):04x}" in bank:
             sl_che = slice_radical(bank[f"u{ord('轉'):04x}"], "left", 0.48)
             if sl_che:
                 bank["_che_left"] = sl_che
+        if f"u{ord('稼'):04x}" in bank:
+            sl_he = slice_radical(bank[f"u{ord('稼'):04x}"], "left", 0.46)
+            if sl_he:
+                bank["_he_left"] = sl_he
         # Pre-rendered handwritten-Kaishu upward-提 ⻊ foot radical (u27fb7) so it participates in
         # the 2-part horizontal gutter (balanced 路/跑/跳/距/跟/踏/跨 with ZERO crowding!)
         zu_kage = "1:12:13:30:30:30:78$1:2:2:30:30:87:30$1:22:23:87:30:87:78$1:2:2:30:78:87:78$1:32:32:60:78:60:162$1:2:0:60:119:99:119$1:0:0:30:102:30:171$2:0:7:16:175:60:165:101:150"
@@ -593,7 +597,9 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
                 sl = slice_radical(bank[du], reg, thr)
                 if sl:
                     bank[rad_u] = normalize_stroke_width(sl, tgt_sw, max_steps=3)
-        # Verified cursive 辶 (bottom sweep Shape 1 of 近)
+        # Verified cursive 辶 (bottom sweep Shape 1 of 近); fallback _he_left -> u79be
+        if "u79be" in bank:
+            bank["_he_left"] = bank["u79be"]
         for rad_u, donor_ch, idxs in [
             ("u8fb6", "近", [1]), ("u8fb5", "近", [1]), ("u2ecc", "近", [1]),
         ]:
@@ -615,6 +621,7 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
             ("u4ea0", ("六", "top",  0.55)), ("u5e7a", ("幼", "left", 0.48)),
             ("u7531", ("宙", "bot",  0.60)),
             ("_che_left", ("轉", "left", 0.48)),
+            ("_he_left",  ("稼", "left", 0.46)),
             ("u5774", ("睦", "right", 0.40)),
             ("u661c", ("場" if script_key == "xiaozhuan" else "湯", "right", 0.38)),
         ]
@@ -862,6 +869,8 @@ def _compose_gw_node(
         bank_key = "_rain_top"
     elif base == "u8eca" and is_pos and "01" in no_at and "_che_left" in _G_BANK:
         bank_key = "_che_left"
+    elif base == "u79be" and is_pos and "01" in no_at and "_he_left" in _G_BANK:
+        bank_key = "_he_left"
     elif base == "u961d" and is_pos and "02" in no_at and "u2ed7" in _G_BANK:
         bank_key = "u2ed7"
     else:
@@ -1047,8 +1056,13 @@ def _compose_gw_node(
                             ry0 = min(ry0, 22.0)
                             ry1 = max(ry1, 174.0)
                         parsed_comps[li][0], parsed_comps[li][1], parsed_comps[li][2], parsed_comps[li][3] = lx0, ly0, new_lx1, ly1
-                        # Keep _che_left cue if left component was 車-01!
-                        parsed_comps[li][4] = "_che_left" if (parsed_comps[li][5] == "u8eca" and "_che_left" in _G_BANK) else parsed_comps[li][5]
+                        # Keep _che_left / _he_left cue if left component was 車-01 or 禾-01!
+                        if parsed_comps[li][5] == "u8eca" and "_che_left" in _G_BANK:
+                            parsed_comps[li][4] = "_che_left"
+                        elif parsed_comps[li][5] == "u79be" and "_he_left" in _G_BANK:
+                            parsed_comps[li][4] = "_he_left"
+                        else:
+                            parsed_comps[li][4] = parsed_comps[li][5]
                         parsed_comps[ri][0], parsed_comps[ri][1], parsed_comps[ri][2], parsed_comps[ri][3] = new_rx0, ry0, rx1, ry1
                         parsed_comps[ri][4] = parsed_comps[ri][5]
 
