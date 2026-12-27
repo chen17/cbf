@@ -1,10 +1,11 @@
 # 朱氏五體字形產生器（明、黑、圓、楷、隸）
 
-依據朱邦復先生《倉頡輸入法與中文字形產生器》、1992 年原版小字庫 **`SCG.EXE`**、2000 年完整 128×128 向量引擎 **`CGB.EXE`**（`testfont2010.zip`）與 **`fontdata2010-new.zip`**（見 [`book/README.md`](book/README.md) 原始連結）實作的參數化向量字形產生器，收錄**三套完整五體 TrueType 字體（共 15 個 `.ttf` 檔，內部字型名稱彼此獨立，可同時安裝不衝突）**：
+依據朱邦復先生《倉頡輸入法與中文字形產生器》、1992 年原版小字庫 **`SCG.EXE`**、2000 年完整 128×128 向量引擎 **`CGB.EXE`**（`testfont2010.zip`）、**`fontdata2010-new.zip`** 與 180 頁手寫《五體字源手稿》（**`5type-pdf.zip`**）（見 [`book/README.md`](book/README.md) 原始連結）實作的字形產生器與歷史字體庫，收錄**四套完整五體 TrueType 字體（共 20 個 `.ttf` 檔，內部字型名稱彼此獨立，可同時安裝不衝突）**：
 
-1. **純 `CGB.EXE` 128×128 向量版（`CBF-2010-*.ttf`，18,047 字形／套，零 1992 `SCG.EXE` 混用）**：透過自製 16 位元 80186 模擬器（[`src/cgb_emu.c`](src/cgb_emu.c)）直接執行朱邦復 `testfont2010.zip` 內建完整 `BG`（字身資料庫 49.3 KB）+ `EG/HG/IG` + `MOD1/MOD2/MODVEC` 的 2000 年原版 `CGB.EXE`，於 `ALLCON` 攔截全部 **11 類 128×128 語意向量筆畫**，結合 `ebookasm.zip`（LGPL `WIC.ASM` 31,726 字官方倉頡六代文傳內碼表）與 `CGB.EXE` 內建 13,053 筆編碼對照表，並以 `CGB.EXE` 自身 24×24 光柵化結果對照解密後之 `PTN241H.udf` 原版點陣逐字驗證（1px 容差 F1 平均 **0.9128**、中位數 **0.9327**），再依據《文傳字庫使用手冊》（`CgPDF.pdf` pp. 44–47 官方 128×128 樣張）校正筆寬與 `囗` 框留白、圓弧臥鉤（心／必／思／忘／感／愛）及斜橫（戈／我／斜），達成 **100.00% Big5（13,053／13,053 字，其中 13,029 字由 `CGB.EXE` 直接輸出、25 字以 `CGB.EXE` 自身原版部首向量組合）+ 4,878 個額外 Unicode 漢字 = 17,931 漢字**。
-2. **原版 `SCG.EXE` 向量版（`CBF-SCG-*.ttf`，18,733 字形／套）**：透過自製 16 位元 8086 模擬器（[`src/scg_extract.c`](src/scg_extract.c)）直接執行朱邦復 1992 年 `SCG.EXE`，攔截 `MO24` 核心全部 18 個 `CALL CHANGA` 向量筆畫入口（24×24 網格），覆蓋 **18,617 個繁體漢字（100.00% Big5）** 與 94 個修正版 `ASCC` ASCII 字形。
-3. **第一版 GlyphWiki 骨架版（`CBF-*.ttf`，21,331 字形／套）**：保留第一版以 GlyphWiki 階層構件骨架搭配原書「起、承、轉、合」筆形引擎編譯之完整 Unicode 基本漢字（`U+4E00–U+9FFF` 20,992 字）字體。
+1. **純 `CGB.EXE` 128×128 向量版（`CBF-2010-*.ttf`，18,047 字形／套，零 1992 `SCG.EXE` 混用）**：透過自製 16 位元 80186 模擬器（[`src/cgb_emu.c`](src/cgb_emu.c)）直接執行朱邦復 `testfont2010.zip` 內建完整 `BG`（字身資料庫 49.3 KB）+ `EG/HG/IG` + `MOD1/MOD2/MODVEC` 的 2000 年原版 `CGB.EXE`，於 `ALLCON` 攔截全部 **11 類 128×128 語意向量筆畫**，結合 `ebookasm.zip`（LGPL `WIC.ASM` 31,726 字官方倉頡六代文傳內碼表）與 `CGB.EXE` 內建 13,053 筆編碼對照表，並以 `CGB.EXE` 自身 24×24 光柵化結果對照解密後之 `PTN241H.udf` 原版點陣逐字驗證（1px 容差 F1 平均 **0.9128**、中位數 **0.9327**），再依據《文傳字庫使用手冊》（`CgPDF.pdf` pp. 44–47 官方 128×128 樣張）校正筆寬與 `囗` 框留白、圓弧臥鉤（心／必／思／忘／感／愛）及斜橫（戈／我／斜），達成 **100.00% Big5（13,053／13,053 字，其中 13,028 字由 `CGB.EXE` 直接輸出、25 字以 `CGB.EXE` 自身原版部首向量組合）+ 4,878 個額外 Unicode 漢字 = 17,931 漢字**。
+2. **手寫《五體字源手稿》歷史字體版（`CBF-5Type-*.ttf`，共 5,438 個手寫真跡漢字向量）**：自 `5type-pdf.zip` 全部 180 頁 300 DPI 手稿（5 欄 × 7 列格線）精準切割並人工核對全部 **1,231 個不重複漢字**，以自製 C 語言次像素 Marching Squares + Taubin 平滑 + 二次貝茲曲線向量化工具（[`src/trace_5type.c`](src/trace_5type.c) 與 [`src/build_5type_fonts.py`](src/build_5type_fonts.py)）編譯為 **甲骨文（741 字）、金文（1,005 字）、小篆（1,230 字）、草書（1,231 字）、手寫隸書（1,231 字）** 五套 TrueType 字體。
+3. **原版 `SCG.EXE` 向量版（`CBF-SCG-*.ttf`，18,733 字形／套）**：透過自製 16 位元 8086 模擬器（[`src/scg_extract.c`](src/scg_extract.c)）直接執行朱邦復 1992 年 `SCG.EXE`，攔截 `MO24` 核心全部 18 個 `CALL CHANGA` 向量筆畫入口（24×24 網格），覆蓋 **18,617 個繁體漢字（100.00% Big5）** 與 94 個修正版 `ASCC` ASCII 字形。
+4. **第一版 GlyphWiki 骨架版（`CBF-*.ttf`，21,331 字形／套）**：保留第一版以 GlyphWiki 階層構件骨架搭配原書「起、承、轉、合」筆形引擎編譯之完整 Unicode 基本漢字（`U+4E00–U+9FFF` 20,992 字）字體。
 
 ---
 
@@ -24,7 +25,21 @@
 
 ---
 
-## 二、`SCG.EXE` 原生向量版（`CBF-SCG-*.ttf`，保留原檔）
+## 二、手寫《五體字源手稿》歷史字體版（`CBF-5Type-*.ttf`：甲骨文、金文、小篆、草書、隸書）
+
+![五體歷史字體對照與字源演變](specimens/5type_five_scripts.png)
+
+| 字體檔案 | 中文名稱 | 英文名稱 | 漢字收錄數 | 總字形數（含 ASCII／標點） |
+|---|---|---|---|---|
+| [`fonts/CBF-5Type-Jiagu.ttf`](fonts/CBF-5Type-Jiagu.ttf) | 朱氏五體甲骨文 | CBF 5Type Jiagu | 741 | 857 |
+| [`fonts/CBF-5Type-Jinwen.ttf`](fonts/CBF-5Type-Jinwen.ttf) | 朱氏五體金文 | CBF 5Type Jinwen | 1,005 | 1,121 |
+| [`fonts/CBF-5Type-Xiaozhuan.ttf`](fonts/CBF-5Type-Xiaozhuan.ttf) | 朱氏五體小篆 | CBF 5Type Xiaozhuan | 1,230 | 1,346 |
+| [`fonts/CBF-5Type-Caoshu.ttf`](fonts/CBF-5Type-Caoshu.ttf) | 朱氏五體草書 | CBF 5Type Caoshu | 1,231 | 1,347 |
+| [`fonts/CBF-5Type-Lishu.ttf`](fonts/CBF-5Type-Lishu.ttf) | 朱氏五體手寫隸書 | CBF 5Type Lishu | 1,231 | 1,347 |
+
+---
+
+## 三、`SCG.EXE` 原生向量版（`CBF-SCG-*.ttf`，保留原檔）
 
 ![SCG.EXE 五體字形對照](specimens/scg_five_fonts.png)
 
@@ -40,7 +55,7 @@
 
 ---
 
-## 三、第一版 GlyphWiki 骨架版（`CBF-*.ttf`，保留原檔）
+## 四、第一版 GlyphWiki 骨架版（`CBF-*.ttf`，保留原檔）
 
 ![第一版五體字形對照](specimens/final_five_fonts.png)
 
@@ -61,6 +76,9 @@
 - `src/extract_cgb_pure.py` — 結合 `CGB.EXE` + `WIC.ASM` + `PTN241H.udf` 逐字驗證與萃取腳本（輸出純 `CGB.EXE` 100% Big5 + 額外漢字共 17,931 字資料庫）
 - `src/build_2010_fonts.py` — 128×128 11 類語意筆畫解碼器與多核心 TTF 編譯器（輸出 `CBF-2010-*.ttf`，18,047 字形／套）
 - `data/cg2010_strokes.json` — 由 `CGB.EXE` 128×128 引擎純粹萃取之 17,931 漢字向量筆畫資料庫（5.8 MB，零 1992 `SCG.EXE` 混用）
+- `src/trace_5type.c` — C 語言次像素 Marching Squares + Taubin 平滑向量化工具（由 `5type-pdf.zip` 180 頁手稿萃取 5,438 個甲骨文／金文／小篆／草書／隸書輪廓）
+- `src/build_5type_fonts.py` — 二次貝茲曲線 TrueType 編譯器（輸出 `CBF-5Type-{Jiagu,Jinwen,Xiaozhuan,Caoshu,Lishu}.ttf`）
+- `data/5type_glyphs.json` — 由 `5type-pdf.pdf` 萃取並核對之 5,438 個五體歷史字形向量資料庫（7.3 MB）
 - `src/cg2010_emu.c` / `src/link_omf.py` / `src/translate_scg_to_2010.py` — 先前探索 `fontdata2010-new.zip` OMF 連結之留存工具
 - `src/scg_extract.c` — 獨立 16 位元 8086 模擬器，執行 `SCG.EXE` 並攔截 `MO24` 的 18 個 `CALL CHANGA` 向量筆畫入口
 - `data/scg_strokes.json` — 由 `SCG.EXE` 萃取之 18,617 漢字向量筆畫與 94 個原版 ASCII 點陣資料庫（7.0 MB）
@@ -76,6 +94,9 @@
 ## 指令範例
 
 ```bash
+# 重新編譯全部五套手寫五體歷史字體（甲骨文、金文、小篆、草書、手寫隸書）
+python3 src/build_5type_fonts.py
+
 # 重新編譯全部五套純 CGB.EXE 128x128 字體（18,047 字形 × 5）
 python3 src/build_2010_fonts.py --workers 16
 
