@@ -16,7 +16,7 @@ from cbf_core import STYLES
 STYLE_ORDER = ["ming", "hei", "yuan", "kai", "li"]
 
 
-def render_comparison(font_dir: str, out_png: str) -> None:
+def render_comparison(font_dir: str, out_png: str, prefix: str = "CBF-", edition_title: str = "SCG.EXE Vector Edition") -> None:
     W, H = 2000, 1720
     img = Image.new("RGB", (W, H), (250, 249, 246))
     draw = ImageDraw.Draw(img)
@@ -30,15 +30,15 @@ def render_comparison(font_dir: str, out_png: str) -> None:
 
     # Header
     draw.rectangle([0, 0, W, 86], fill=(28, 32, 42))
-    draw.text((36, 16), "CBF Five-Font Generator (SCG.EXE Vector Edition) — Ming / Hei / Yuan / Kai / Li", fill=(255, 255, 255), font=lbl_lg)
-    draw.text((36, 52), "Extracted directly from Chu Bong-Foo's SCG.EXE (18,617 CJK chars, 100% Big5) & Book 4-Phase (Qi/Cheng/Zhuan/He) Brush Engine", fill=(185, 195, 215), font=lbl_sm)
+    draw.text((36, 16), f"CBF Five-Font Generator ({edition_title}) — Ming / Hei / Yuan / Kai / Li", fill=(255, 255, 255), font=lbl_lg)
+    draw.text((36, 52), "Chu Bong-Foo Parametric Vector Engine (18,617 CJK chars, 100% Big5) & Book 4-Phase (Qi/Cheng/Zhuan/He) Brush Styles", fill=(185, 195, 215), font=lbl_sm)
 
     # Load all 5 generated TTF fonts
     fonts_lg = {}
     fonts_md = {}
     fonts_sm = {}
     for skey in STYLE_ORDER:
-        p = os.path.join(font_dir, f"CBF-{skey.capitalize()}.ttf")
+        p = os.path.join(font_dir, f"{prefix}{skey.capitalize()}.ttf")
         fonts_lg[skey] = ImageFont.truetype(p, 96)
         fonts_md[skey] = ImageFont.truetype(p, 52)
         fonts_sm[skey] = ImageFont.truetype(p, 30)
@@ -60,15 +60,16 @@ def render_comparison(font_dir: str, out_png: str) -> None:
             "kai": (132, 62, 44),
             "li": (98, 56, 118),
         }
-        draw.rounded_rectangle([38, y + 14, 245, y + 66], radius=6, fill=badge_colors[skey])
-        draw.text((52, y + 25), f"{st.name_en}  CL=0x{st.cl_byte:02X}", fill=(255, 255, 255), font=lbl_sm)
+        name_tag = f"{prefix.rstrip('-')} {skey.capitalize()}"
+        draw.rounded_rectangle([38, y + 14, 325, y + 66], radius=6, fill=badge_colors[skey])
+        draw.text((52, y + 25), f"{name_tag}  CL=0x{st.cl_byte:02X}", fill=(255, 255, 255), font=lbl_sm)
         flags = (
             f"b7={'1(Eq)' if st.b7_monoline else '0(Ctr)'} "
             f"b6={'1(4ph)' if st.b6_four_phase else '0(2ph)'} "
             f"b5={'1(Frm)' if st.b5_frame_mod else '0(Fix)'} "
             f"b4={'1(Rnd)' if st.b4_round_brush else '0(Sqr)'}"
         )
-        draw.text((262, y + 28), flags, fill=(100, 106, 120), font=lbl_sm)
+        draw.text((342, y + 28), flags, fill=(100, 106, 120), font=lbl_sm)
 
         # Render large sample line
         draw.text((42, y + 72), sample_lg, fill=(18, 20, 26), font=fonts_lg[skey])
@@ -87,9 +88,9 @@ def render_comparison(font_dir: str, out_png: str) -> None:
     for idx, skey in enumerate(STYLE_ORDER):
         st = STYLES[skey]
         x0 = 40 + idx * col_w
-        p = os.path.join(font_dir, f"CBF-{skey.capitalize()}.ttf")
+        p = os.path.join(font_dir, f"{prefix}{skey.capitalize()}.ttf")
         fz = ImageFont.truetype(p, 116)
-        draw.text((x0 + 10, y + 12), f"{st.name_en}", fill=(75, 80, 96), font=lbl_sm)
+        draw.text((x0 + 10, y + 12), f"{prefix.rstrip('-')} {skey.capitalize()}", fill=(75, 80, 96), font=lbl_sm)
         for ci, ch in enumerate(["永", "三", "木"]):
             draw.text((x0 + 8 + ci * 122, y + 48), ch, fill=(15, 18, 24), font=fz)
         for ci, ch in enumerate(["國", "龍", "心"]):
@@ -106,8 +107,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--font-dir", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--prefix", default="CBF-")
+    parser.add_argument("--edition", default="SCG.EXE Vector Edition")
     args = parser.parse_args()
-    render_comparison(args.font_dir, args.out)
+    render_comparison(args.font_dir, args.out, prefix=args.prefix, edition_title=args.edition)
 
 
 if __name__ == "__main__":
