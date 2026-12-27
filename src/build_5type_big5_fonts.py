@@ -493,7 +493,7 @@ EXTRA_DECOMP = {
     "u7a0b": [("u79be", 14, 16, 90, 184), ("u5448", 96, 20, 186, 184)],    # 程 = 禾 + 呈
     "u7f6e": [("u7f52", 24, 14, 176, 56), ("u76f4", 24, 68, 176, 186)],    # 置 = 罒 + 直
     "u7f72": [("u7f52", 24, 14, 176, 54), ("u8005", 24, 64, 176, 186)],    # 署 = 罒 + 者
-    "u752c": [("u4e86", 44, 12, 156, 58), ("u7528", 28, 60, 172, 188)],    # 甬 = top + 用
+    "u752c": [("u4e86", 52, 12, 148, 54), ("u7528", 32, 58, 168, 188)],    # 甬 = compact top + balanced 用
     "u52c7": [("u752c", 28, 12, 172, 120), ("u529b", 26, 122, 174, 188)],  # 勇 = 甬 + 力
     "u8aa6": [("u8a00", 16, 18, 88, 184), ("u752c", 94, 16, 184, 186)],    # 誦 = 言 + 甬
     "u5ea6": [("u5e7f", 14, 14, 186, 186), ("u5eff", 48, 46, 182, 114), ("u53c8", 64, 116, 184, 186)],  # 度 = 广 + 廿 + centered 又
@@ -881,10 +881,10 @@ def _compose_gw_node(
             return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
         # Special left anchor & authentic width for Kaishu 阝 LEFT ONLY (-01, matches native 陰!)
         if _G_SCRIPT == "kaishu" and base in ("u961d", "u2ed6") and is_pos and "01" in no_at:
-            rx0 = gx0 + (18.0 / 200.0) * (gx1 - gx0)
-            ry0 = gy0 + (18.0 / 200.0) * (gy1 - gy0)
-            rx1 = gx0 + (76.0 / 200.0) * (gx1 - gx0)
-            ry1 = gy0 + (184.0 / 200.0) * (gy1 - gy0)
+            rx0 = gx0 + (22.0 / 200.0) * (gx1 - gx0)
+            ry0 = gy0 + (20.0 / 200.0) * (gy1 - gy0)
+            rx1 = gx0 + (74.0 / 200.0) * (gx1 - gx0)
+            ry1 = gy0 + (182.0 / 200.0) * (gy1 - gy0)
             tx0, ty0, tx1, ty1 = _ttf_box_from_gw(rx0, ry0, rx1, ry1)
             return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
         # Special right anchor & authentic width for Kaishu 阝 RIGHT (-02, matches native 邦!)
@@ -987,14 +987,15 @@ def _compose_gw_node(
             comp_bases = [c[5] for c in parsed_comps]
             has_wei_frame = "u56d7" in comp_bases
             has_tl_frame = any(cb in ("u5e7f", "u5382", "u7592") for cb in comp_bases)
+            has_chuo_frame = any(cb in ("u8fb6", "u8fb5", "u2ecc") for cb in comp_bases)
 
             # Automatic non-overlapping horizontal gutter for 2-part side-by-side glyphs (e.g. 頭 = 豆 + 頁,
             # 頂/項/願 = * + 頁) where a sweeping 撇/捺 caused positional variant bboxes to collide!
             ENCL_BASES = {"u56d7", "u5e7f", "u5382", "u7592", "u8fb6", "u8fb5", "u2ecc", "u5ef4", "u9580", "u5182", "u52f9", "u531a", "u5b80", "u5196"}
-            if len(parsed_comps) == 2 and not has_wei_frame and not has_tl_frame:
+            if len(parsed_comps) == 2 and not has_wei_frame and not has_tl_frame and not has_chuo_frame:
                 eff = []
                 for cx0, cy0, cx1, cy1, cname, cbase in parsed_comps:
-                    if _is_positional_gw_variant(cname) and (cbase in _G_BANK or cbase in EXTRA_DECOMP):
+                    if cname != cbase and (cbase in _G_BANK or cbase in EXTRA_DECOMP):
                         vbb = _gw_actual_bbox(cname)
                         if vbb is not None:
                             ex0 = cx0 + (vbb[0] / 200.0) * (cx1 - cx0)
@@ -1019,10 +1020,15 @@ def _compose_gw_node(
                     li, ri = (0, 1) if ca_x < cb_x else (1, 0)
                     lx0, ly0, lx1, ly1 = eff[li]
                     rx0, ry0, rx1, ry1 = eff[ri]
-                    if lx1 > rx0 - 6.0 and lx0 < rx0 - 15.0 and lx1 < rx1 - 15.0:
+                    if lx1 > rx0 + 2.0 and lx0 < rx0 - 15.0 and lx1 < rx1 - 15.0:
                         mid = 0.5 * (lx1 + rx0)
-                        new_lx1 = max(lx0 + 36.0, mid - 4.0)
-                        new_rx0 = min(rx1 - 36.0, mid + 4.0)
+                        new_lx1 = max(lx0 + 40.0, mid - 2.0)
+                        new_rx0 = min(rx1 - 40.0, mid + 2.0)
+                        # Keep 阝-left tightly knit with right half (never create a wide gap in 陸/陽/險!)
+                        if parsed_comps[li][5] in ("u961d", "u2ed6"):
+                            lx0 = min(lx0, 24.0)
+                            new_lx1 = max(new_lx1, 70.0)
+                            new_rx0 = max(new_rx0, new_lx1 + 2.0)
                         parsed_comps[li][0], parsed_comps[li][1], parsed_comps[li][2], parsed_comps[li][3] = lx0, ly0, new_lx1, ly1
                         # Keep _che_left cue if left component was 車-01!
                         parsed_comps[li][4] = "_che_left" if (parsed_comps[li][5] == "u8eca" and "_che_left" in _G_BANK) else parsed_comps[li][5]
@@ -1040,6 +1046,12 @@ def _compose_gw_node(
                     # Keep interior safely clear of sweeping left leg & top roof of 广/厂/疒!
                     cx0 = max(cx0, 56.0)
                     cy0 = max(cy0, 52.0)
+                elif has_chuo_frame and cbase not in ("u8fb6", "u8fb5", "u2ecc") and cbase in EXTRA_DECOMP:
+                    # Keep EXTRA_DECOMP interior (e.g. 甬 in 通) cleanly nestled inside 辶 pocket!
+                    cx0 = max(cx0, 72.0)
+                    cx1 = min(cx1, 180.0)
+                    cy0 = max(cy0, 20.0)
+                    cy1 = min(cy1, 154.0)
                 nx0 = gx0 + (cx0 / 200.0) * (gx1 - gx0)
                 ny0 = gy0 + (cy0 / 200.0) * (gy1 - gy0)
                 nx1 = gx0 + (cx1 / 200.0) * (gx1 - gx0)
