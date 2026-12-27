@@ -383,6 +383,7 @@ LISHU_SLICES = {
     "u5202": ("則", "right",0.66),  "u2e89": ("則", "right",0.66),
     "u706c": ("然", "bot",  0.28),
     "u6535": ("故", "right",0.50),  "u6534": ("故", "right",0.50),
+    "u961d": ("陰", "left", 0.42),  "u2ed6": ("陰", "left", 0.42),
     "u2ed7": ("邦", "right",0.60),
     "u8864": ("被", "left", 0.42),
     "u793b": ("社", "left", 0.44),
@@ -390,10 +391,8 @@ LISHU_SLICES = {
     "u7cf9": ("經", "left", 0.44),  "u7cf8": ("經", "left", 0.44), "u2eb9": ("經", "left", 0.44),
     "u91d2": ("銀", "left", 0.46),
     "u2eb8": ("簡", "top",  0.72),  "u25ad7": ("簡", "top", 0.72),
-    "u51ab": ("凋", "left", 0.36),
-    "u5196": ("冠", "top",  0.72),
+    "u51ab": ("凌", "left", 0.34),
     "u5f61": ("彤", "right",0.58),
-    "u9adf": ("鬚", "top",  0.52),
     "u826e": ("根", "right",0.48),
     "u5a41": ("樓", "right",0.45),
     "u53da": ("假", "right",0.35),
@@ -546,11 +545,11 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
                 if sl:
                     bank[rad_u] = sl
         # Exact verified handwritten enclosures & top radicals in Col 5 (手寫楷書):
-        # 囗 from 因 [0,1,3] (open-cornered hooked Kaishu box!), ⻗ from 雲 [0..5], 广 from 府, 疒 from 病, 厂 from 原
+        # 囗 from 因 [0,1,3], ⻗ from 雲 [0..5], 广 from 康 [0,1] (clean!), 疒 from 病 [0], 厂 from 原 [0]
         for rad_u, donor_ch, idxs in [
             ("u56d7",     "因", [0, 1, 3]),
             ("_rain_top", "雲", [0, 1, 2, 3, 4, 5]),
-            ("u5e7f",     "府", [0]),
+            ("u5e7f",     "康", [0, 1]),
             ("u7592",     "病", [0]),
             ("u5382",     "原", [0]),
         ]:
@@ -560,21 +559,20 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
                 if ex:
                     bank[rad_u] = ex
     elif script_key == "caoshu":
-        # Cleanly separated Caoshu slices (with stroke-width normalized)
+        # Cleanly separated Caoshu slices (with stroke-width normalized; verified clean!)
         for rad_u, (donor_ch, reg, thr) in [
             ("u6c35", ("江", "left", 0.36)), ("u2ea1", ("江", "left", 0.36)),
             ("u4ebb", ("仁", "left", 0.42)), ("u2e85", ("仁", "left", 0.42)),
             ("u961d", ("降", "left", 0.42)), ("u2ed6", ("降", "left", 0.42)),
-            ("u91d2", ("銀", "left", 0.46)), ("u5196", ("冠", "top", 0.72)),
+            ("u91d2", ("銀", "left", 0.46)),
             ("u5f61", ("彤", "right", 0.58)), ("u5a41", ("樓", "right", 0.45)),
-            ("u4ea0", ("六", "top", 0.56)),  ("u7f52", ("罪", "top", 0.62)), ("u2ec2", ("罪", "top", 0.62)),
         ]:
             du = f"u{ord(donor_ch):04x}"
             if du in bank:
                 sl = slice_radical(bank[du], reg, thr)
                 if sl:
                     bank[rad_u] = normalize_stroke_width(sl, tgt_sw, max_steps=3)
-        # Verified cursive 辶 (bottom sweep Shape 1 of 近) and airy open cursive 囗 from 國 [0] + 園 [1]
+        # Verified cursive 辶 (bottom sweep Shape 1 of 近)
         for rad_u, donor_ch, idxs in [
             ("u8fb6", "近", [1]), ("u8fb5", "近", [1]), ("u2ecc", "近", [1]),
         ]:
@@ -584,13 +582,13 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
                 if ex:
                     bank[rad_u] = normalize_stroke_width(ex, tgt_sw, max_steps=3)
     else:
-        # Ancient scripts (Jiagu / Jinwen / Xiaozhuan): slice clean non-touching enclosures/radicals
+        # Ancient scripts (Jiagu / Jinwen / Xiaozhuan): verified clean non-touching enclosures/radicals
         for rad_u, (donor_ch, reg, thr) in [
             ("u5b80", ("字", "top",  0.60)), ("u8fb6", ("近", "bl",   0.42)),
             ("u8fb5", ("近", "bl",   0.42)), ("u2ecc", ("近", "bl",   0.42)),
             ("u5f73", ("律", "left", 0.42)), ("u2eb8", ("簡", "top",  0.70)),
-            ("u25ad7",("簡", "top",  0.70)), ("u5196", ("冠", "top",  0.70)),
-            ("u9adf", ("鬚", "top",  0.52)), ("u826e", ("根", "right",0.48)),
+            ("u25ad7",("簡", "top",  0.70)),
+            ("u826e", ("根", "right",0.48)),
             ("u5a41", ("樓", "right",0.45)), ("u53da", ("假", "right",0.36)),
             ("u7f52", ("買", "top",  0.55)), ("u2ec2", ("買", "top",  0.55)),
             ("u4ea0", ("六", "top",  0.55)), ("u5e7a", ("幼", "left", 0.48)),
@@ -852,23 +850,27 @@ def _compose_gw_node(
         if comp_lines:
             out_cs = []
             nh = np_ = 0
-            # Detect outer 囗 enclosure sibling so interior components get clean breathing margin
-            has_wei_frame = any(
-                len(cl.split(":")) >= 8 and strip_gw_variant(cl.split(":")[7]) == "u56d7"
-                for cl in comp_lines
-            )
+            # Detect outer 囗 / 广 / 厂 / 疒 enclosure sibling so interior components get clean breathing margin
+            comp_bases = [strip_gw_variant(cl.split(":")[7]) for cl in comp_lines if len(cl.split(":")) >= 8]
+            has_wei_frame = "u56d7" in comp_bases
+            has_tl_frame = any(cb in ("u5e7f", "u5382", "u7592") for cb in comp_bases)
             for cl in comp_lines:
                 ps = cl.split(":")
                 if len(ps) < 8:
                     continue
                 cx0, cy0, cx1, cy1 = float(ps[3]), float(ps[4]), float(ps[5]), float(ps[6])
                 cname = ps[7]
-                if has_wei_frame and strip_gw_variant(cname) != "u56d7":
+                cbase = strip_gw_variant(cname)
+                if has_wei_frame and cbase != "u56d7":
                     # Gentle inset inside handwritten 囗 frame (matches native 因/園/國 spacing!)
                     cx0 = max(cx0, 38.0)
                     cx1 = min(cx1, 162.0)
                     cy0 = max(cy0, 32.0)
                     cy1 = min(cy1, 148.0 if _G_SCRIPT == "kaishu" else 160.0)
+                elif has_tl_frame and cbase not in ("u5e7f", "u5382", "u7592"):
+                    # Keep interior safely clear of sweeping left leg & top roof of 广/厂/疒!
+                    cx0 = max(cx0, 56.0)
+                    cy0 = max(cy0, 52.0)
                 nx0 = gx0 + (cx0 / 200.0) * (gx1 - gx0)
                 ny0 = gy0 + (cy0 / 200.0) * (gy1 - gy0)
                 nx1 = gx0 + (cx1 / 200.0) * (gx1 - gx0)
@@ -927,7 +929,16 @@ def _worker_build_batch(cps: List[int]) -> List[Tuple[int, List[List[Tuple[int, 
         u = f"u{cp:04x}"
         # Tier 1: Direct handwritten seed!
         if u in _G_BANK:
-            cs = [[[int(round(p[0])), int(round(p[1]))] for p in c] for c in _G_BANK[u]]
+            raw_cs = _G_BANK[u]
+            # If this is a sliced radical rendered standalone (e.g. 彳, 厂, 广, 疒, 艮, 彡, 幺, 由),
+            # center & fit it cleanly inside the em-box preserving natural aspect ratio!
+            if u not in _G_NATIVE and raw_cs:
+                mnx, mny, mxx, mxy = contours_bbox(raw_cs)
+                bw, bh = max(1.0, mxx - mnx), max(1.0, mxy - mny)
+                scale = min(740.0 / bw, 740.0 / bh, 1.45)
+                cx_s, cy_s = 0.5 * (mnx + mxx), 0.5 * (mny + mxy)
+                raw_cs = [[[500.0 + (x - cx_s) * scale, 380.0 + (y - cy_s) * scale] for x, y in c] for c in raw_cs]
+            cs = [[[int(round(p[0])), int(round(p[1]))] for p in c] for c in raw_cs]
             results.append((cp, cs, True, 1))
             continue
 
