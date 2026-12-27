@@ -40,7 +40,7 @@
 | [`fonts/CBF-5Type-Big5-Jinwen.ttf`](fonts/CBF-5Type-Big5-Jinwen.ttf) | 朱氏五體金文全字集 | CBF 5Type Big5 Jinwen | 8,619 | 12,755 (97.7%) | 13,175 |
 | [`fonts/CBF-5Type-Big5-Xiaozhuan.ttf`](fonts/CBF-5Type-Big5-Xiaozhuan.ttf) | 朱氏五體小篆全字集 | CBF 5Type Big5 Xiaozhuan | 8,591 | 12,753 (97.7%) | 13,175 |
 | [`fonts/CBF-5Type-Big5-Caoshu.ttf`](fonts/CBF-5Type-Big5-Caoshu.ttf) | 朱氏五體草書全字集 | CBF 5Type Big5 Caoshu | 8,271 | 12,710 (97.3%) | 13,175 |
-| [`fonts/CBF-5Type-Big5-Kaishu.ttf`](fonts/CBF-5Type-Big5-Kaishu.ttf) | 朱氏五體楷書全字集 | CBF 5Type Big5 Kaishu | 8,747 | 12,757 (97.7%) | 13,175 |
+| [`fonts/CBF-5Type-Big5-Kaishu.ttf`](fonts/CBF-5Type-Big5-Kaishu.ttf) | 朱氏五體楷書全字集 | CBF 5Type Big5 Kaishu | 8,863 | 12,787 (97.9%) | 13,175 |
 
 ### 純手寫真跡版（保留原檔，零組字推演）
 

@@ -574,6 +574,10 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
             sl_che = slice_radical(bank[f"u{ord('轉'):04x}"], "left", 0.48)
             if sl_che:
                 bank["_che_left"] = sl_che
+        # Pre-rendered handwritten-Kaishu upward-提 ⻊ foot radical (u27fb7) so it participates in
+        # the 2-part horizontal gutter (balanced 路/跑/跳/距/跟/踏/跨 with ZERO crowding!)
+        zu_kage = "1:12:13:30:30:30:78$1:2:2:30:30:87:30$1:22:23:87:30:87:78$1:2:2:30:78:87:78$1:32:32:60:78:60:162$1:2:0:60:119:99:119$1:0:0:30:102:30:171$2:0:7:16:175:60:165:101:150"
+        bank["u27fb7"] = generate_historical_contours(_kage_to_strokes(zu_kage, {}), "kaishu", density_scale=0.92, is_subcomponent=True)
     elif script_key == "caoshu":
         # Cleanly separated Caoshu slices (with stroke-width normalized; verified clean!)
         for rad_u, (donor_ch, reg, thr) in [
@@ -1024,15 +1028,25 @@ def _compose_gw_node(
                     li, ri = (0, 1) if ca_x < cb_x else (1, 0)
                     lx0, ly0, lx1, ly1 = eff[li]
                     rx0, ry0, rx1, ry1 = eff[ri]
-                    if lx1 > rx0 + 2.0 and lx0 < rx0 - 15.0 and lx1 < rx1 - 15.0:
+                    ov_thresh = -4.0 if parsed_comps[li][5] == "u27fb7" else 2.0
+                    if lx1 > rx0 + ov_thresh and lx0 < rx0 - 15.0 and lx1 < rx1 - 15.0:
                         mid = 0.5 * (lx1 + rx0)
                         new_lx1 = max(lx0 + 40.0, mid - 2.0)
                         new_rx0 = min(rx1 - 40.0, mid + 2.0)
-                        # Keep 阝-left tightly knit with right half (never create a wide gap in 陸/陽/險!)
+                        # Keep 阝-left tightly knit with right half; give ⻊ (路/跑/跳) balanced 34%/62% split!
                         if parsed_comps[li][5] in ("u961d", "u2ed6"):
                             lx0 = min(lx0, 24.0)
                             new_lx1 = max(new_lx1, 70.0)
                             new_rx0 = max(new_rx0, new_lx1 + 2.0)
+                        elif parsed_comps[li][5] == "u27fb7":
+                            lx0 = max(lx0, 14.0)
+                            new_lx1 = min(new_lx1, 78.0)
+                            new_rx0 = max(new_rx0, new_lx1 + 7.0)
+                            # Keep 路/跑/跳 vertical balance crisp (don't let left ⻊ drop lower than right half!)
+                            ly0 = max(ly0, 26.0)
+                            ly1 = min(ly1, 168.0)
+                            ry0 = min(ry0, 22.0)
+                            ry1 = max(ry1, 174.0)
                         parsed_comps[li][0], parsed_comps[li][1], parsed_comps[li][2], parsed_comps[li][3] = lx0, ly0, new_lx1, ly1
                         # Keep _che_left cue if left component was 車-01!
                         parsed_comps[li][4] = "_che_left" if (parsed_comps[li][5] == "u8eca" and "_che_left" in _G_BANK) else parsed_comps[li][5]
@@ -1077,7 +1091,7 @@ def _compose_gw_node(
                         for s in raw_strokes
                     ]
                     box_s = max(0.86, min(1.0, ((gx1 - gx0) + (gy1 - gy0)) / 340.0))
-                    poly_cs = generate_historical_contours(scaled_s, _G_SCRIPT, density_scale=box_s)
+                    poly_cs = generate_historical_contours(scaled_s, _G_SCRIPT, density_scale=box_s, is_subcomponent=True)
                     out_cs.extend(poly_cs)
                     np_ += 1
             if out_cs:
@@ -1100,7 +1114,7 @@ def _compose_gw_node(
                 for s in leaf_strokes
             ]
             box_s = max(0.86, min(1.0, ((gx1 - gx0) + (gy1 - gy0)) / 340.0))
-            poly_cs = generate_historical_contours(scaled_s, _G_SCRIPT, density_scale=box_s)
+            poly_cs = generate_historical_contours(scaled_s, _G_SCRIPT, density_scale=box_s, is_subcomponent=(depth > 0))
             return poly_cs, 0, 1
 
     return [], 0, 0

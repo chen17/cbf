@@ -134,9 +134,13 @@ def _chaikin_open(pts: List[Pt], iterations: int = 2, keep_ends: bool = True) ->
     return cur
 
 
-def _stroke_to_centerline(s: Stroke, script_key: str) -> Tuple[List[Pt], str]:
+def _stroke_to_centerline(s: Stroke, script_key: str, is_subcomponent: bool = False) -> Tuple[List[Pt], str]:
     """Decode a KAGE/CGB Stroke into a TrueType centerline polyline with script proportions."""
-    if script_key == "jiagu":
+    if is_subcomponent:
+        # Match _ttf_box_from_gw 1:1 so Tier 3 sub-components align cleanly with handwritten siblings!
+        sh = 0.05 if script_key == "caoshu" else 0.0
+        xs, ys = 1.0, 1.0
+    elif script_key == "jiagu":
         xs, ys, sh = 0.90, 1.00, 0.0
     elif script_key == "jinwen":
         xs, ys, sh = 0.92, 1.00, 0.0
@@ -441,11 +445,12 @@ def generate_historical_contours(
     strokes: List[Stroke],
     script_key: str,
     density_scale: float = 1.0,
+    is_subcomponent: bool = False,
 ) -> List[List[List[float]]]:
     """
     Render a list of KAGE/CGB Strokes (in 0..200 space) directly in authentic
     historical calligraphy/paleography style for `script_key`:
-      'jiagu' | 'jinwen' | 'xiaozhuan' | 'caoshu' | 'lishu'
+      'jiagu' | 'jinwen' | 'xiaozhuan' | 'caoshu' | 'kaishu'
     Returns list of CW outer contours in 5type TrueType 1000 UPM Y-up space.
     """
     if not strokes:
@@ -458,7 +463,7 @@ def generate_historical_contours(
     # 1. Decode strokes to script-proportioned centerlines
     raw_paths: List[Tuple[List[Pt], str]] = []
     for s in strokes:
-        pts, kind = _stroke_to_centerline(s, script_key)
+        pts, kind = _stroke_to_centerline(s, script_key, is_subcomponent=is_subcomponent)
         if len(pts) >= 2:
             raw_paths.append((pts, kind))
     if not raw_paths:
