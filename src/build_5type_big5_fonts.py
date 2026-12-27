@@ -24,7 +24,7 @@ Outputs:
   fonts/CBF-5Type-Big5-Jinwen.ttf     (朱氏五體金文全字集   / CBF 5Type Big5 Jinwen)
   fonts/CBF-5Type-Big5-Xiaozhuan.ttf  (朱氏五體小篆全字集   / CBF 5Type Big5 Xiaozhuan)
   fonts/CBF-5Type-Big5-Caoshu.ttf     (朱氏五體草書全字集   / CBF 5Type Big5 Caoshu)
-  fonts/CBF-5Type-Big5-Lishu.ttf      (朱氏五體隸書全字集   / CBF 5Type Big5 Lishu)
+  fonts/CBF-5Type-Big5-Kaishu.ttf     (朱氏五體楷書全字集   / CBF 5Type Big5 Kaishu)
 """
 
 import argparse
@@ -76,11 +76,11 @@ HIST_STYLES: Dict[str, StyleSpec] = {
         b7_monoline=False, b6_four_phase=True, b5_frame_mod=True, b4_round_brush=True,
         w_vert=4.5, w_horiz=3.6, x_scale=0.96, y_scale=1.00, h_tilt_deg=6.0,
     ),
-    "lishu": StyleSpec(
-        key="li", name_en="CBF 5Type Big5 Lishu", name_zh="朱氏五體隸書全字集",
-        ps_name="CBF5TypeBig5Lishu-Regular", cl_byte=0x72,
+    "kaishu": StyleSpec(
+        key="kai", name_en="CBF 5Type Big5 Kaishu", name_zh="朱氏五體楷書全字集",
+        ps_name="CBF5TypeBig5Kaishu-Regular", cl_byte=0x61,
         b7_monoline=False, b6_four_phase=True, b5_frame_mod=True, b4_round_brush=True,
-        w_vert=5.6, w_horiz=4.6, x_scale=1.02, y_scale=0.92, h_tilt_deg=0.0,
+        w_vert=5.2, w_horiz=4.2, x_scale=0.92, y_scale=0.98, h_tilt_deg=3.5,
     ),
 }
 
@@ -89,7 +89,7 @@ SCRIPT_META = {
     "jinwen":    ("CBF-5Type-Big5-Jinwen.ttf",    "Bronze Script (金文)",           "yuan"),
     "xiaozhuan": ("CBF-5Type-Big5-Xiaozhuan.ttf", "Small Seal Script (小篆)",       "yuan"),
     "caoshu":    ("CBF-5Type-Big5-Caoshu.ttf",    "Cursive Script (草書)",          "kai"),
-    "lishu":     ("CBF-5Type-Big5-Lishu.ttf",     "Clerical Script (手寫隸書)",     "li"),
+    "kaishu":    ("CBF-5Type-Big5-Kaishu.ttf",    "Handwritten Regular Script (手寫楷書)", "kai"),
 }
 
 
@@ -442,7 +442,6 @@ SEMANTIC_ALIASES = {
     "u864d": "u864e",                    # 虍 -> 虎
     "u9578": "u9577",                    # 镸 -> 長
     "u96b6": "u96b8",                    # 隶 -> 隸
-    "u27fb7": "u8db3",                   # 𧾷 -> 足
     "u248e9": "u738b",                   # 𤣩 -> 王
     "ufa1e": "u7fbd",                    # 羽 -> 羽
     "ufa35": "u5351",                    # 卑 -> 卑
@@ -482,9 +481,9 @@ EXTRA_DECOMP = {
     "u5c1a": [("u5c0f", 24, 4, 176, 60),  ("u5182", 18, 62, 182, 194)],   # 尚
     "u7968": [("u897f", 16, 4, 184, 78),  ("u793a", 12, 86, 188, 196)],   # 票 = 西 + 示
     "u5405": [("u53e3", 10, 24, 94, 176), ("u53e3", 106, 24, 190, 176)],  # 吅 = 口 + 口
+    "u27fb7": [("u53e3", 28, 12, 168, 80), ("u6b62", 18, 86, 180, 192)],  # ⻊ (足字旁) = 口 + 止 (clean narrow foot radical!)
     "u8209": [("u8207", 10, 4, 190, 128), ("u624b", 26, 126, 174, 196)],  # 舉 = 與 + 手
     "u7a0b": [("u79be", 6, 8, 86, 192),   ("u5448", 92, 12, 194, 192)],   # 程 = 禾 + 呈
-    "u96fb": [("u96e8", 14, 4, 186, 88),  ("u7533", 20, 92, 180, 196)],   # 電 = 雨 + 申
     "u7f6e": [("u7f52", 14, 4, 186, 50),  ("u76f4", 16, 66, 184, 196)],   # 置 = 罒 + 直
     "u7f72": [("u7f52", 14, 4, 186, 48),  ("u8005", 14, 62, 186, 196)],   # 署 = 罒 + 者
     "u752c": [("u4e86", 40, 4, 160, 56),  ("u7528", 22, 58, 178, 196)],   # 甬 = top + 用
@@ -530,25 +529,30 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
                 bank[f"u{int(h,16):04x}"] = normalize_stroke_width(normalize_winding_cw_outer(cs), tgt_sw, max_steps=3)
 
     # 2. Native handwritten seeds override everything!
+    #    Note: 5type_glyphs.json stores Col 5 (handwritten Kaishu) under key 'lishu' for backwards compat.
+    src_key = "lishu" if script_key == "kaishu" else script_key
     native_set = set()
-    for h, cs in all_scripts[script_key].items():
+    for h, cs in all_scripts[src_key].items():
         u = f"u{int(h,16):04x}"
         bank[u] = normalize_winding_cw_outer(cs)
         native_set.add(u)
 
     # 3. Slice authentic handwritten radicals per script
-    if script_key == "lishu":
+    if script_key == "kaishu":
         for rad_u, (donor_ch, reg, thr) in LISHU_SLICES.items():
             du = f"u{ord(donor_ch):04x}"
             if du in bank:
                 sl = slice_radical(bank[du], reg, thr)
                 if sl:
                     bank[rad_u] = sl
-        # Exact verified single-shape L-enclosures in Lishu (广 from 府, 疒 from 病, 厂 from 原)
+        # Exact verified handwritten enclosures & top radicals in Col 5 (手寫楷書):
+        # 囗 from 因 [0,1,3] (open-cornered hooked Kaishu box!), ⻗ from 雲 [0..5], 广 from 府, 疒 from 病, 厂 from 原
         for rad_u, donor_ch, idxs in [
-            ("u5e7f", "府", [0]),
-            ("u7592", "病", [0]),
-            ("u5382", "原", [0]),
+            ("u56d7",     "因", [0, 1, 3]),
+            ("_rain_top", "雲", [0, 1, 2, 3, 4, 5]),
+            ("u5e7f",     "府", [0]),
+            ("u7592",     "病", [0]),
+            ("u5382",     "原", [0]),
         ]:
             du = f"u{ord(donor_ch):04x}"
             if du in bank:
@@ -570,7 +574,7 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
                 sl = slice_radical(bank[du], reg, thr)
                 if sl:
                     bank[rad_u] = normalize_stroke_width(sl, tgt_sw, max_steps=3)
-        # Verified cursive 辶 (bottom sweep Shape 1 of 近); let historical_strokes draw flowing cursive 广
+        # Verified cursive 辶 (bottom sweep Shape 1 of 近) and airy open cursive 囗 from 國 [0] + 園 [1]
         for rad_u, donor_ch, idxs in [
             ("u8fb6", "近", [1]), ("u8fb5", "近", [1]), ("u2ecc", "近", [1]),
         ]:
@@ -598,11 +602,11 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
                 if sl:
                     bank[rad_u] = sl
 
-        # Exact verified single-shape handwritten 广, 厂, 隹 directly from Chu's ancient glyphs!
+        # Exact verified single-shape handwritten 广, 厂, 隹, and ⻗ (雨頭) directly from Chu's ancient glyphs!
         ancient_exact = {
             "jiagu":     [("u5e7f", "庫", [0]), ("u5382", "厚", [0]), ("u96b9", "雙", [0])],
-            "jinwen":    [("u5e7f", "庫", [0]), ("u5382", "厚", [0]), ("u96b9", "進", [0])],
-            "xiaozhuan": [("u5e7f", "廣", [0]), ("u5382", "歷", [0]), ("u96b9", "雙", [0])],
+            "jinwen":    [("u5e7f", "庫", [0]), ("u5382", "厚", [0]), ("u96b9", "進", [0]), ("_rain_top", "霜", [0, 1, 2, 3, 4])],
+            "xiaozhuan": [("u5e7f", "廣", [0]), ("u5382", "歷", [0]), ("u96b9", "雙", [0]), ("_rain_top", "雲", [0, 1, 2, 3, 4])],
         }
         for rad_u, donor_ch, idxs in ancient_exact.get(script_key, []):
             du = f"u{ord(donor_ch):04x}"
@@ -622,8 +626,12 @@ def build_seed_bank(script_key: str, all_scripts: Dict[str, Dict[str, List[List[
         if rad_u not in bank and tgt_u in bank:
             bank[rad_u] = bank[tgt_u]
 
-    # 5. For Caoshu & Lishu, let historical_strokes.py draw organic 囗 (since 因's 囗 is open strokes)
-    if script_key in ("caoshu", "lishu"):
+    # 5. For Caoshu/Kaishu, do NOT replace cdp-8be8 (bent-tail 電 bottom) with straight 申!
+    #    Ancient scripts (Jiagu/Jinwen/Xiaozhuan) historically use lightning-bolt 申 for 電;
+    #    Kaishu & Caoshu render authentic bent-tail 乚 via historical_strokes.py!
+    if script_key in ("caoshu", "kaishu"):
+        bank.pop("cdp-8be8", None)
+    if script_key == "caoshu":
         bank.pop("u56d7", None)
 
     return bank, native_set
@@ -788,13 +796,15 @@ def _compose_gw_node(
     tgt_sw = TARGET_STROKE_WIDTH[_G_SCRIPT]
 
     # 1. Direct hit in Chu Bong-Foo handwritten seed/radical bank!
-    if base in _G_BANK:
+    # Use authentic handwritten ⻗ (雨頭 from 雲/霜) whenever 雨 appears as a top radical!
+    bank_key = "_rain_top" if (base == "u96e8" and (gname != base or depth > 0) and "_rain_top" in _G_BANK) else base
+    if bank_key in _G_BANK:
         # Special anchor for Caoshu flowing bottom 辶 sweep (avoid stretching into full vertical box!)
         if _G_SCRIPT == "caoshu" and base in ("u8fb6", "u8fb5", "u2ecc"):
             rx0, ry0, rx1, ry1 = gx0, gy0 + 0.56 * (gy1 - gy0), gx1, gy1
             tx0, ty0, tx1, ty1 = _ttf_box_from_gw(rx0, ry0, rx1, ry1)
-            return remap_contours_to_box(_G_BANK[base], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
-        # If `gname` is a positional variant (e.g. u65e5-01, u9752-02, u6c35-01), remap into
+            return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
+        # If `gname` is a positional variant (e.g. u65e5-01, u9752-02, u6c35-01, u96e8-t03@3), remap into
         # its ACTUAL stroke sub-box inside (gx0..gx1, gy0..gy1)!
         if gname != base:
             vbb = _gw_actual_bbox(gname)
@@ -804,9 +814,9 @@ def _compose_gw_node(
                 rx1 = gx0 + (vbb[2] / 200.0) * (gx1 - gx0)
                 ry1 = gy0 + (vbb[3] / 200.0) * (gy1 - gy0)
                 tx0, ty0, tx1, ty1 = _ttf_box_from_gw(rx0, ry0, rx1, ry1)
-                return remap_contours_to_box(_G_BANK[base], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
+                return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=True, target_sw=tgt_sw), 1, 0
         tx0, ty0, tx1, ty1 = _ttf_box_from_gw(gx0, gy0, gx1, gy1)
-        return remap_contours_to_box(_G_BANK[base], tx0, ty0, tx1, ty1, compensate_weight=(depth > 0), target_sw=tgt_sw), 1, 0
+        return remap_contours_to_box(_G_BANK[bank_key], tx0, ty0, tx1, ty1, compensate_weight=(depth > 0), target_sw=tgt_sw), 1, 0
 
     # 2. Extra high-frequency 2-part decompositions (召/奇/丕/圭/音/昌/完/肖...)
     if depth < 8 and base in EXTRA_DECOMP:
@@ -842,12 +852,23 @@ def _compose_gw_node(
         if comp_lines:
             out_cs = []
             nh = np_ = 0
+            # Detect outer 囗 enclosure sibling so interior components get clean breathing margin
+            has_wei_frame = any(
+                len(cl.split(":")) >= 8 and strip_gw_variant(cl.split(":")[7]) == "u56d7"
+                for cl in comp_lines
+            )
             for cl in comp_lines:
                 ps = cl.split(":")
                 if len(ps) < 8:
                     continue
                 cx0, cy0, cx1, cy1 = float(ps[3]), float(ps[4]), float(ps[5]), float(ps[6])
                 cname = ps[7]
+                if has_wei_frame and strip_gw_variant(cname) != "u56d7":
+                    # Gentle inset inside handwritten 囗 frame (matches native 因/園/國 spacing!)
+                    cx0 = max(cx0, 38.0)
+                    cx1 = min(cx1, 162.0)
+                    cy0 = max(cy0, 32.0)
+                    cy1 = min(cy1, 148.0 if _G_SCRIPT == "kaishu" else 160.0)
                 nx0 = gx0 + (cx0 / 200.0) * (gx1 - gx0)
                 ny0 = gy0 + (cy0 / 200.0) * (gy1 - gy0)
                 nx1 = gx0 + (cx1 / 200.0) * (gx1 - gx0)
@@ -1127,7 +1148,7 @@ SAMPLE_TEST_CHARS = (
 
 def main():
     parser = argparse.ArgumentParser(description="Build Big5-complete 5-script historical TTFs")
-    parser.add_argument("--styles", nargs="+", default=["jiagu", "jinwen", "xiaozhuan", "caoshu", "lishu"],
+    parser.add_argument("--styles", nargs="+", default=["jiagu", "jinwen", "xiaozhuan", "caoshu", "kaishu"],
                         choices=list(HIST_STYLES.keys()))
     parser.add_argument("--sample", action="store_true")
     parser.add_argument("--workers", type=int, default=min(16, os.cpu_count() or 4))

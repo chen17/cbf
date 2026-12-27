@@ -40,6 +40,7 @@ TARGET_STROKE_WIDTH = {
     "jinwen":    44.5,
     "xiaozhuan": 44.5,
     "caoshu":    31.5,
+    "kaishu":    42.5,
     "lishu":     42.5,
 }
 
@@ -143,19 +144,27 @@ def _stroke_to_centerline(s: Stroke, script_key: str) -> Tuple[List[Pt], str]:
         xs, ys, sh = 0.84, 1.05, 0.0
     elif script_key == "caoshu":
         xs, ys, sh = 0.92, 0.98, 0.085
-    else:  # lishu
-        xs, ys, sh = 1.01, 0.92, 0.0
+    elif script_key in ("kaishu", "lishu"):
+        # Chu Bong-Foo's Col 5 in 5type-pdf.pdf is upright handwritten Kaishu (楷書), NOT flat Han Lishu!
+        xs, ys, sh = 0.91, 0.98, 0.015
+    else:
+        xs, ys, sh = 0.95, 0.96, 0.0
 
     tpts = [_gw_to_ttf(px, py, xs, ys, sh) for px, py in s.pts]
     if len(tpts) < 2:
         return [], s.kind
 
-    # Script-specific tilt on horizontal strokes (Caoshu tilts dynamically up-right)
+    # Script-specific tilt on horizontal strokes (Caoshu dynamic +10.5%, Kaishu subtle +4% 抗肩)
     if script_key == "caoshu" and s.kind == "heng" and len(tpts) == 2:
         dx = tpts[1][0] - tpts[0][0]
         if dx > 35:
             lift = min(46.0, dx * 0.105)
             tpts = [(tpts[0][0], tpts[0][1] - lift * 0.4), (tpts[1][0], tpts[1][1] + lift * 0.6)]
+    elif script_key in ("kaishu", "lishu") and s.kind == "heng" and len(tpts) == 2:
+        dx = tpts[1][0] - tpts[0][0]
+        if dx > 40:
+            lift = min(22.0, dx * 0.042)
+            tpts = [(tpts[0][0], tpts[0][1] - lift * 0.45), (tpts[1][0], tpts[1][1] + lift * 0.55)]
 
     # Xiaozhuan: convert modern slanted Kai dots into balanced vertical/curved seal strokes
     if script_key == "xiaozhuan" and len(tpts) <= 3:
@@ -185,15 +194,15 @@ def _stroke_to_centerline(s: Stroke, script_key: str) -> Tuple[List[Pt], str]:
                 pts = [p0] + arc + [p2]
             else:
                 pts = [p0, p1, p2]
-        elif script_key == "lishu":
-            # Soft slightly rounded clerical bend
+        elif script_key in ("kaishu", "lishu"):
+            # Crisp slightly softened handwritten Kaishu bend
             d1 = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
             d2 = math.hypot(p2[0] - p1[0], p2[1] - p1[1])
-            r = min(d1, d2) * 0.22
+            r = min(d1, d2) * 0.14
             if d1 > 1 and d2 > 1 and r > 3:
                 q1 = (p1[0] - (p1[0] - p0[0]) * (r / d1), p1[1] - (p1[1] - p0[1]) * (r / d1))
                 q2 = (p1[0] + (p2[0] - p1[0]) * (r / d2), p1[1] + (p2[1] - p1[1]) * (r / d2))
-                pts = [p0] + _eval_quad(q1, p1, q2, 4) + [p2]
+                pts = [p0] + _eval_quad(q1, p1, q2, 3) + [p2]
             else:
                 pts = [p0, p1, p2]
         else:  # jiagu: crisp carved angle
@@ -205,25 +214,21 @@ def _stroke_to_centerline(s: Stroke, script_key: str) -> Tuple[List[Pt], str]:
     else:
         pts = tpts
 
-    # For Jiagu, Jinwen, Xiaozhuan: strip modern Kai hooks (a2 == 5 / 32 etc.) — no hooks added.
+    # Handwritten Kaishu hooks (鉤): add authentic upward/leftward calligraphic flick when a2 indicates a hook!
+    if script_key in ("kaishu", "lishu") and len(pts) >= 2 and s.a2 in (4, 5):
+        p_end = pts[-1]
+        p_prev = pts[-2]
+        dx_e, dy_e = p_end[0] - p_prev[0], p_end[1] - p_prev[1]
+        if s.a2 == 4 and abs(dy_e) > abs(dx_e) * 0.8 and dy_e < 0:
+            # Vertical hook (豎鉤): crisp flick up-left
+            pts = list(pts) + [(p_end[0] - 32.0, p_end[1] + 24.0)]
+        elif s.a2 == 5 and dx_e > 15:
+            # Rightward curved hook (豎彎鉤 / 乚, as in 電/己/也): crisp flick upward!
+            pts = list(pts) + [(p_end[0] + 4.0, p_end[1] + 44.0)]
+
     # For Xiaozhuan: gently straighten overly swoopy na into balanced seal curve
     if script_key == "xiaozhuan" and s.kind == "na" and len(pts) >= 4:
-        # Soft symmetrical curve without flaring tail
         pts = _chaikin_open(pts, iterations=1)
-
-    # For Lishu: add subtle graceful clerical wave (波磔) on wide horizontals / na
-    if script_key == "lishu" and s.kind == "heng":
-        dx = pts[-1][0] - pts[0][0]
-        dy = abs(pts[-1][1] - pts[0][1])
-        if dx > 220 and dy < 60:
-            res = _resample_polyline(pts, step=22.0, min_pts=7, max_pts=14)
-            waved = []
-            for i, (x, y) in enumerate(res):
-                t = i / (len(res) - 1)
-                # Gentle downward dip in middle, soft upward wave near right end
-                wave = -9.0 * math.sin(math.pi * t) + 11.0 * math.sin(math.pi * max(0.0, (t - 0.55) / 0.45))
-                waved.append((x, y + wave))
-            pts = waved
 
     return pts, s.kind
 
@@ -466,13 +471,12 @@ def generate_historical_contours(
         paths = _chain_connected_paths(raw_paths, snap_dist=32.0, max_chain=3)
     elif script_key == "caoshu":
         paths = _chain_connected_paths(raw_paths, snap_dist=42.0, max_chain=4)
-    elif script_key == "lishu":
-        paths = _chain_connected_paths(raw_paths, snap_dist=22.0, max_chain=2)
+    elif script_key in ("kaishu", "lishu"):
+        paths = raw_paths  # Keep open-cornered handwritten Kaishu stroke separation!
     else:  # jiagu: keep crisp carved separate cuts
         paths = raw_paths
 
     contours: List[List[List[float]]] = []
-    lishu_primary = _find_primary_lishu_bozhe(paths) if script_key == "lishu" else -1
 
     # 3. Render each path with script-authentic geometry & brush pressure
     for idx, (pts, kind) in enumerate(paths):
@@ -540,26 +544,25 @@ def generate_historical_contours(
                         cap_style="round",
                     ))
 
-        else:  # lishu: warm organic hand-brushed clerical
-            base_hw = 21.6 * d_mult
-            rpts = _chaikin_open(pts, iterations=1) if len(pts) >= 3 else pts
-            rpts = _resample_polyline(rpts, step=26.0, min_pts=5, max_pts=22)
-            rpts = _apply_organic_wobble(rpts, amp=min(5.5, length * 0.024), seed=seed)
-            if idx == lishu_primary:
-                # Subtle 蠶頭雁尾: rounded reverse entry + gentle flaring tail
-                def _bozhe_hw(t, b=base_hw):
-                    entry = 0.22 * math.exp(-((t - 0.08) / 0.09) ** 2)
-                    tail = 0.42 * math.exp(-((t - 0.86) / 0.11) ** 2)
-                    tip_fade = 1.0 - 0.45 * max(0.0, (t - 0.90) / 0.10)
-                    return b * (0.94 + entry + tail) * tip_fade
-                contours.append(_sweep_ribbon_cw(rpts, _bozhe_hw, cap_style="round"))
-            elif kind == "pie":
-                # Clerical pie: rounded head, gentle warm taper (NOT sharp modern needle)
-                hw_fn = lambda t, b=base_hw: b * (1.12 - 0.48 * (t ** 1.3))
+        else:  # kaishu (Col 5 of 5type-pdf.pdf): upright handwritten brush Kaishu
+            base_hw = 19.8 * d_mult
+            rpts = _resample_polyline(pts, step=26.0, min_pts=5, max_pts=22)
+            rpts = _apply_organic_wobble(rpts, amp=min(3.8, length * 0.018), seed=seed)
+            if kind == "pie":
+                # Handwritten Kaishu pie: brush press at start, crisp tapered exit
+                hw_fn = lambda t, b=base_hw: b * (1.16 - 0.72 * (t ** 1.25))
+                contours.append(_sweep_ribbon_cw(rpts, hw_fn, cap_style="pointed"))
+            elif kind == "na":
+                # Handwritten Kaishu na: slender entry, press at foot, tapered exit
+                hw_fn = lambda t, b=base_hw: b * (0.58 + 0.72 * math.exp(-((t - 0.76) / 0.22) ** 2) * (1.0 - 0.55 * max(0.0, (t - 0.85) / 0.15)))
+                contours.append(_sweep_ribbon_cw(rpts, hw_fn, cap_style="pointed"))
+            elif kind == "heng":
+                # Handwritten Kaishu horizontal: slightly slimmer than vertical, slight press at start/end
+                hw_fn = lambda t, b=base_hw: b * 0.88 * (1.08 - 0.14 * math.sin(math.pi * t))
                 contours.append(_sweep_ribbon_cw(rpts, hw_fn, cap_style="round"))
             else:
-                # Warm hand-brushed clerical stroke with soft ink-soaked ends
-                hw_fn = lambda t, b=base_hw: b * (1.08 - 0.14 * math.sin(math.pi * t))
+                # Upright Kaishu vertical / bend: crisp press at entry, natural brush body
+                hw_fn = lambda t, b=base_hw: b * (1.14 - 0.18 * t)
                 contours.append(_sweep_ribbon_cw(rpts, hw_fn, cap_style="round"))
 
     return contours
