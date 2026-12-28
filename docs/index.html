@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>朱邦復中文字形產生器・瀏覽器實機模擬室 (1992 SCG.EXE / 2000 CGB.EXE)</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">倉</div>
+      <div>
+        <div class="brand-title">朱邦復中文字形產生器・瀏覽器實機模擬室</div>
+        <div class="brand-sub">1992 SCG.EXE (24×24) &amp; 2000 CGB.EXE (128×128) ・純前端 16-bit x86 VM + 五體向量引擎</div>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="studio">動態字形工作室</button>
+      <button class="nav-tab" data-tab="passage">文章即時排版</button>
+      <button class="nav-tab" data-tab="dojo">倉頡練習道場</button>
+    </nav>
+
+    <div class="topbar-right">
+      <div class="engine-switch" title="切換字形引擎世代">
+        <button class="engine-btn active" data-engine="cgb2000" id="btn-eng-cgb">
+          <span class="engine-dot" id="dot-cgb"></span>2000 CGB
+        </button>
+        <button class="engine-btn" data-engine="scg1992" id="btn-eng-scg">
+          <span class="engine-dot" id="dot-scg"></span>1992 SCG
+        </button>
+      </div>
+      <button class="exe-btn" id="btn-open-exe">
+        ⚡ 載入原版 EXE (實機 x86)
+      </button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <div class="status-banner">
+      <div id="status-text">正在載入朱邦復漢字基因筆畫資料庫…</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span class="status-pill" id="mode-pill">內建筆畫庫模式</span>
+        <a href="https://github.com/chen17/cbf" target="_blank" rel="noopener">GitHub 專案 (25 套 TTF)</a>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 1: STUDIO ==================== -->
+    <section class="tab-panel active" id="tab-studio">
+      <div class="studio-grid">
+        <!-- Left: Stage + Keyboard -->
+        <div class="card">
+          <div class="card-title">
+            <span>即時字形合成舞台</span>
+            <small id="stage-engine-label">2000 CGB 128×128 ALLCON</small>
+          </div>
+
+          <div class="search-row">
+            <input type="text" id="studio-input" class="input-box" placeholder="輸入漢字（如 龍、國、明、永）或倉頡碼（如 ybysp、ab、wirm）…" value="明" autocomplete="off" />
+            <button class="btn primary" id="btn-lookup">查詢合成</button>
+            <button class="btn" id="btn-random" title="隨機抽字">🎲 隨機</button>
+          </div>
+
+          <div class="preset-strip" id="preset-strip">
+            <span style="font-size:11.5px;color:var(--muted);">範例：</span>
+          </div>
+
+          <div class="candidate-bar" id="candidate-bar"></div>
+
+          <div class="stage-wrap">
+            <div class="canvas-frame">
+              <span class="canvas-badge" id="canvas-badge">明體 CL=0x03</span>
+              <canvas id="studio-canvas" width="560" height="560"></canvas>
+              <span class="canvas-step-badge" id="canvas-step-badge">0 / 0 畫</span>
+            </div>
+
+            <div class="glyph-meta">
+              <div class="glyph-headline">
+                <span class="glyph-char-title" id="glyph-char-title">明</span>
+                <div class="glyph-code-pills" id="glyph-code-pills"></div>
+              </div>
+              <div style="font-size:12.5px;color:var(--muted);" id="glyph-subinfo">
+                Unicode U+660E ・ 倉頡碼 ab
+              </div>
+
+              <div class="playback-row">
+                <button class="btn primary sm" id="btn-play">▶ 播放筆畫動畫</button>
+                <button class="btn sm" id="btn-step">⏭ 單步</button>
+                <button class="btn sm" id="btn-reset">↺ 全畫</button>
+              </div>
+
+              <div class="playback-row">
+                <label class="slider-inline">
+                  速度
+                  <input type="range" id="anim-speed" min="0.4" max="3" step="0.2" value="1.2" />
+                  <span id="anim-speed-val">1.2×</span>
+                </label>
+                <label class="toggle-chip" id="toggle-numbers">
+                  <span># 筆順編號</span>
+                </label>
+              </div>
+
+              <div class="playback-row">
+                <button class="btn sm" id="btn-export-png">⬇ 匯出 PNG</button>
+                <button class="btn sm" id="btn-export-svg">⬇ 匯出 SVG</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 24-Key Color-Coded Cangjie Keyboard -->
+          <div class="kb-wrap">
+            <div class="kb-legend">
+              <span><i class="kb-swatch" style="background:var(--g-phil)"></i>哲理類 (日月金木水火土)</span>
+              <span><i class="kb-swatch" style="background:var(--g-stroke)"></i>筆畫類 (竹戈十大中一弓)</span>
+              <span><i class="kb-swatch" style="background:var(--g-body)"></i>人體類 (人心手口)</span>
+              <span><i class="kb-swatch" style="background:var(--g-shape)"></i>字形類 (尸廿山女田卜)</span>
+              <span><i class="kb-swatch" style="background:var(--g-spec)"></i>輔助鍵</span>
+            </div>
+            <div id="studio-keyboard"></div>
+          </div>
+        </div>
+
+        <!-- Right: Style Controls + x86 Telemetry & Stroke DNA -->
+        <div class="inspector-stack">
+          <div class="card">
+            <div class="card-title">
+              <span>五體筆形與 DOS 暫存器控制</span>
+              <small id="style-desc-label">橫細直粗・三角鱗角</small>
+            </div>
+
+            <div class="style-grid" id="style-grid">
+              <button class="style-btn active" data-style="ming">
+                <span class="st-name">明體</span><span class="st-cl">CL=0x03</span>
+              </button>
+              <button class="style-btn" data-style="hei">
+                <span class="st-name">黑體</span><span class="st-cl">CL=0x83</span>
+              </button>
+              <button class="style-btn" data-style="yuan">
+                <span class="st-name">圓體</span><span class="st-cl">CL=0x95</span>
+              </button>
+              <button class="style-btn" data-style="kai">
+                <span class="st-name">楷體</span><span class="st-cl">CL=0x61</span>
+              </button>
+              <button class="style-btn" data-style="li">
+                <span class="st-name">隸體</span><span class="st-cl">CL=0x72</span>
+              </button>
+              <button class="style-btn" data-style="bitmap">
+                <span class="st-name">原版點陣</span><span class="st-cl" id="bitmap-cl-lbl">DOS 像素</span>
+              </button>
+            </div>
+
+            <div class="control-row">
+              <label class="toggle-chip" id="toggle-hollow">BX=4 空心</label>
+              <label class="toggle-chip" id="toggle-italic">BX=5 斜體</label>
+              <label class="slider-inline" style="margin-left:auto;">
+                粗細
+                <input type="range" id="weight-slider" min="0.6" max="1.45" step="0.05" value="1.0" />
+                <span id="weight-val">100%</span>
+              </label>
+            </div>
+
+            <div class="control-row" id="bitmap-res-row">
+              <span style="color:var(--muted);">點陣解析度：</span>
+              <select class="select-sm" id="scg-mode-select" style="display:none;">
+                <option value="0">15×15 (mode 0)</option>
+                <option value="1">15×16 (mode 1)</option>
+                <option value="2">22×24 (mode 2)</option>
+                <option value="3" selected>24×24 (mode 3)</option>
+              </select>
+              <select class="select-sm" id="cgb-size-select">
+                <option value="24">24×24</option>
+                <option value="32">32×32</option>
+                <option value="48">48×48</option>
+                <option value="64" selected>64×64</option>
+                <option value="96">96×96</option>
+                <option value="120">120×120</option>
+              </select>
+              <select class="select-sm" id="cgb-cl-select" title="CGB.EXE 原生點陣粗細">
+                <option value="0" selected>CL=0x00 標準明</option>
+                <option value="2">CL=0x02 細明</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>16-bit x86 遙測與筆畫基因 DNA</span>
+              <small id="dna-count-label">0 條筆畫向量</small>
+            </div>
+
+            <div class="telem-grid">
+              <div class="telem-box">
+                <div class="t-lbl">執行核心</div>
+                <div class="t-val" id="t-core">Stroke DB</div>
+              </div>
+              <div class="telem-box">
+                <div class="t-lbl">指令步數</div>
+                <div class="t-val" id="t-steps">—</div>
+              </div>
+              <div class="telem-box">
+                <div class="t-lbl">合成耗時</div>
+                <div class="t-val" id="t-ms">—</div>
+              </div>
+            </div>
+
+            <div id="dna-hex-row" style="display:none;margin-bottom:8px;font-family:var(--font-mono);font-size:10.5px;color:var(--muted);background:#08101f;padding:6px 8px;border-radius:6px;word-break:break-all;"></div>
+
+            <div class="stroke-list" id="stroke-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: PASSAGE TYPESETTER ==================== -->
+    <section class="tab-panel" id="tab-passage">
+      <div class="passage-layout">
+        <div class="card">
+          <div class="card-title">
+            <span>零系統中文字型・即時排版</span>
+            <small>100% 動態合成</small>
+          </div>
+          <textarea id="passage-input" class="passage-textarea">倉頡造字，以二十四字根衍生萬字。
+朱邦復中文字形產生器：明黑圓楷隸五體同源，
+龍國永道，網路運算，不靠系統字型即時重現！</textarea>
+
+          <div class="preset-strip" style="margin-top:8px;">
+            <button class="preset-chip" data-passage="manifesto">字形宣言</button>
+            <button class="preset-chip" data-passage="poem">靜夜思</button>
+            <button class="preset-chip" data-passage="lanting">蘭亭序</button>
+            <button class="preset-chip" data-passage="test">難字測試</button>
+          </div>
+
+          <div class="control-row">
+            <span>字體：</span>
+            <select class="select-sm" id="passage-style">
+              <option value="ming">明體 (0x03)</option>
+              <option value="hei">黑體 (0x83)</option>
+              <option value="yuan">圓體 (0x95)</option>
+              <option value="kai">楷體 (0x61)</option>
+              <option value="li">隸體 (0x72)</option>
+              <option value="bitmap">原版點陣</option>
+            </select>
+            <span>字級：</span>
+            <select class="select-sm" id="passage-size">
+              <option value="32">32px</option>
+              <option value="44">44px</option>
+              <option value="56" selected>56px</option>
+              <option value="72">72px</option>
+              <option value="88">88px</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <span>配色：</span>
+            <select class="select-sm" id="passage-theme">
+              <option value="dark">暗夜星空</option>
+              <option value="paper">宣紙墨黑</option>
+              <option value="amber">復古綠幕 (DOS CRT)</option>
+            </select>
+            <label class="toggle-chip" id="p-toggle-hollow">BX=4 空心</label>
+            <label class="toggle-chip" id="p-toggle-italic">BX=5 斜體</label>
+          </div>
+
+          <div class="control-row">
+            <button class="btn primary" id="btn-passage-render">重新排版</button>
+            <button class="btn" id="btn-passage-png">⬇ 匯出排版 PNG</button>
+            <span id="passage-stats" style="font-size:11.5px;color:var(--muted);margin-left:auto;"></span>
+          </div>
+        </div>
+
+        <div class="passage-canvas-wrap" id="passage-canvas-wrap">
+          <canvas id="passage-canvas" width="760" height="440"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: CANGJIE DOJO ==================== -->
+    <section class="tab-panel" id="tab-dojo">
+      <div class="dojo-layout">
+        <div class="card">
+          <div class="dojo-stage-bar">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;" id="dojo-stages">
+              <button class="btn sm active" data-stage="0">第 1 關：24 單字根</button>
+              <button class="btn sm" data-stage="1">第 2 關：常用雙碼字</button>
+              <button class="btn sm" data-stage="2">第 3 關：經典詞彙</button>
+              <button class="btn sm" data-stage="3">第 4 關：進階繁體字</button>
+            </div>
+            <div style="font-family:var(--font-mono);font-size:12.5px;color:var(--gold);">
+              連勝 <strong id="dojo-streak">0</strong> ・ 答對 <strong id="dojo-score">0</strong>/<strong id="dojo-total">0</strong>
+            </div>
+          </div>
+
+          <div class="dojo-arena">
+            <div class="dojo-box">
+              <div style="font-size:12px;color:var(--muted);">目標題目（由字形產生器動態合成）</div>
+              <div class="dojo-canvas-box" id="dojo-target-box">
+                <canvas id="dojo-target-canvas" width="380" height="380" style="width:190px;height:190px;"></canvas>
+              </div>
+              <div style="font-size:13px;color:var(--text);" id="dojo-prompt-label">請輸入此字的倉頡碼</div>
+            </div>
+
+            <div style="font-size:28px;color:var(--muted);">➜</div>
+
+            <div class="dojo-box">
+              <div style="font-size:12px;color:var(--muted);">你組出的字形預覽</div>
+              <div class="dojo-canvas-box" id="dojo-user-box">
+                <canvas id="dojo-user-canvas" width="380" height="380" style="width:190px;height:190px;"></canvas>
+              </div>
+              <div class="glyph-code-pills" id="dojo-typed-pills" style="min-height:28px;"></div>
+            </div>
+          </div>
+
+          <div class="dojo-feedback" id="dojo-feedback"></div>
+
+          <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0 14px;">
+            <button class="btn primary" id="dojo-submit">送出檢核 (Enter / Space)</button>
+            <button class="btn" id="dojo-hint">💡 提示字根</button>
+            <button class="btn" id="dojo-reveal">👁 顯示正解</button>
+            <button class="btn" id="dojo-next">⏭ 下一題</button>
+          </div>
+
+          <div class="kb-wrap">
+            <div id="dojo-keyboard"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer-note">
+      致敬朱邦復先生 1992《倉頡輸入法與中文字形產生器》(SCG.EXE) 與 2000 CGB.EXE 向量字形引擎・介面設計靈感源自
+      <a href="https://pondahai.github.io/cangjie-dojo/" target="_blank" rel="noopener">Cangjie Dojo</a>。
+      本倉庫不含任何原版 DOS 執行檔，您可拖放自己下載的 <code>SCG.EXE</code> 或 <code>CGB.EXE</code> 於純前端 16-bit x86 虛擬機即時實機運行。
+    </footer>
+  </main>
+
+  <!-- EXE Upload / Drag-Drop Modal -->
+  <div class="modal-backdrop" id="exe-modal">
+    <div class="modal-card">
+      <div class="card-title" style="font-size:15px;">
+        <span>⚡ 載入原版 DOS 執行檔・瀏覽器 16-bit x86 實機執行</span>
+        <button class="btn sm" id="btn-close-exe">✕</button>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin:6px 0 10px;">
+        本頁面內建純 JavaScript 撰寫的 <strong>8086/80186 16-bit 實模式 CPU 虛擬機</strong>，完全在您的瀏覽器本機執行，不會上傳任何檔案。
+        拖放以下任一原版執行檔即可即時解鎖<strong>原汁原味 DOS 機器碼合成與逐畫點陣重播</strong>：
+      </p>
+      <ul style="font-size:12.5px;color:var(--text);margin:0 0 12px;padding-left:18px;line-height:1.7;">
+        <li><strong>1992 <code>SCG.EXE</code></strong>（來自 <a href="http://cbflabs.com/down/show.php?id=62&amp;down=1" target="_blank" rel="noopener">cbflabs.com scg.zip</a>）— 15×15 / 15×16 / 22×24 / 24×24 原生點陣與 <code>CHANGA</code> 筆畫追蹤</li>
+        <li><strong>2000 <code>CGB.EXE</code></strong>（來自 <a href="http://cbflabs.com/downsite/tec/2010/testfont2010.zip" target="_blank" rel="noopener">cbflabs.com testfont2010.zip</a>）— 24~120px 原生點陣與 128×128 <code>ALLCON</code> 向量即時計算</li>
+      </ul>
+
+      <div class="dropzone" id="exe-dropzone">
+        <div style="font-size:15px;font-weight:700;color:var(--text-strong);margin-bottom:4px;">點擊選擇或拖放 <code>SCG.EXE</code> / <code>CGB.EXE</code> 到此處</div>
+        <div style="font-size:12px;color:var(--muted);">可同時載入兩者，系統將自動辨識 MZ 檔頭與段址</div>
+        <input type="file" id="exe-file-input" accept=".exe,.EXE" multiple style="display:none;" />
+      </div>
+
+      <div id="exe-load-status" style="font-size:12.5px;color:var(--muted);min-height:22px;"></div>
+    </div>
+  </div>
+
+  <!-- Global Drag Overlay -->
+  <div class="global-drop-overlay" id="global-drop">
+    <div>⚡ 放開滑鼠以載入 <code>SCG.EXE</code> 或 <code>CGB.EXE</code><br><small style="font-size:14px;color:var(--text);">將於瀏覽器 16-bit x86 虛擬機本機即時執行</small></div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

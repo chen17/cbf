@@ -1,5 +1,11 @@
 # 朱氏五體字形產生器（明、黑、圓、楷、隸）
 
+> **🌐 瀏覽器實機模擬室（GitHub Pages）：** [`docs/index.html`](docs/index.html)（啟用 GitHub Pages `/docs` 後可於 [`https://chen17.github.io/cbf/`](https://chen17.github.io/cbf/) 直接執行；本機可用 `python3 -m http.server 8000 -d docs` 啟動）
+>
+> 參考 [Cangjie Dojo](https://pondahai.github.io/cangjie-dojo/) 介面風格打造，支援**雙模式零安裝運作**：
+> 1. **開箱即用筆畫基因模式**：內建壓縮版 1992 SCG（18,617 字）與 2000 CGB 128×128（17,931 字）筆畫資料庫（[`docs/data/`](docs/data/)），搭配純前端五體筆形引擎（[`docs/js/cbf-renderer.js`](docs/js/cbf-renderer.js)）即時合成**明／黑／圓／楷／隸**五體、`BX=4` 空心、`BX=5` 斜體、逐畫動畫、24 鍵彩色倉頡鍵盤、**零系統中文字型文章排版**與**倉頡練習道場**，並可匯出 PNG／SVG。
+> 2. **純前端 16-bit 8086/80186 DOS CPU 虛擬機實機模式**（[`docs/js/x86-cbf-vm.js`](docs/js/x86-cbf-vm.js)）：本倉庫嚴格不收錄原版執行檔；使用者可將自行從 [`book/README.md`](book/README.md) 原始連結下載的 **1992 `SCG.EXE`**（`scg.zip`）或 **2000 `CGB.EXE`**（`testfont2010.zip`）直接拖放進網頁，於瀏覽器本機 16 位元實模式 CPU 中即時執行原版 DOS 機器碼（~1–3 ms／字），觀看 `15×15 / 15×16 / 22×24 / 24×24`（SCG）與 `24–120px`（CGB）原版點陣逐畫光柵化、`NBUFDAT` 基因位元組與指令步數遙測。
+
 依據朱邦復先生《倉頡輸入法與中文字形產生器》、1992 年原版小字庫 **`SCG.EXE`**、2000 年完整 128×128 向量引擎 **`CGB.EXE`**（`testfont2010.zip`）、**`fontdata2010-new.zip`** 與 180 頁手寫《五體字源手稿》（**`5type-pdf.zip`**）（見 [`book/README.md`](book/README.md) 原始連結）實作的字形產生器與歷史字體庫，收錄**五套完整五體 TrueType 字體（共 25 個 `.ttf` 檔，內部字型名稱彼此獨立，可同時安裝不衝突）**：
 
 1. **純 `CGB.EXE` 128×128 向量版（`CBF-2010-*.ttf`，18,047 字形／套，零 1992 `SCG.EXE` 混用）**：透過自製 16 位元 80186 模擬器（[`src/cgb_emu.c`](src/cgb_emu.c)）直接執行朱邦復 `testfont2010.zip` 內建完整 `BG`（字身資料庫 49.3 KB）+ `EG/HG/IG` + `MOD1/MOD2/MODVEC` 的 2000 年原版 `CGB.EXE`，於 `ALLCON` 攔截全部 **11 類 128×128 語意向量筆畫**，結合 `ebookasm.zip`（LGPL `WIC.ASM` 31,726 字官方倉頡六代文傳內碼表）與 `CGB.EXE` 內建 13,053 筆編碼對照表，並以 `CGB.EXE` 自身 24×24 光柵化結果對照解密後之 `PTN241H.udf` 原版點陣逐字驗證（1px 容差 F1 平均 **0.9128**、中位數 **0.9327**），再依據《文傳字庫使用手冊》（`CgPDF.pdf` pp. 44–47 官方 128×128 樣張）校正筆寬與 `囗` 框留白、圓弧臥鉤（心／必／思／忘／感／愛）及斜橫（戈／我／斜），達成 **100.00% Big5（13,053／13,053 字，其中 13,028 字由 `CGB.EXE` 直接輸出、25 字以 `CGB.EXE` 自身原版部首向量組合）+ 4,878 個額外 Unicode 漢字 = 17,931 漢字**。
