@@ -445,10 +445,11 @@ def main():
     if "tbut" in strokes_by_code:
         strokes_by_code["tbut"] = grass + mu_mid + gong_bot
     if "eid" in strokes_by_code:
+        # Remove extra redundant left-leaning inner dot [5, 55, 20, 39, 43] inside 刃 and append bottom 木
         strokes_by_code["eid"] = [
             [5, 103, 22, 120, 42, 120, 7], [5, 15, 2, 31, 13, 120, 7], [5, 7, 16, 23, 29, 120, 7],
             [6, 7, 18, 39, 63, 31, 0], [1, 47, 7, 106, 52, 1, 0], [7, 103, 2, 3, 58, 31, 3],
-            [3, 79, 7, 39, 58, 0, 0], [5, 55, 20, 39, 43, 0, 0], [5, 47, 24, 61, 41, 14, 47],
+            [3, 79, 7, 39, 58, 0, 0], [5, 47, 24, 65, 42, 14, 47],
             [2, 63, 62, 63, 120, 1, 3], [1, 7, 78, 120, 78, 1, 3],
             [4, 63, 78, 120, 114, 2, 0], [3, 63, 78, 7, 114, 2, 0],
         ]
@@ -457,12 +458,17 @@ def main():
         [3, 82, 80, 44, 115, 2, 0], [4, 82, 80, 120, 115, 2, 0],
     ]
     if "deid" in strokes_by_code and len(strokes_by_code["deid"]) == 13:
-        strokes_by_code["deid"] = strokes_by_code["deid"] + right_wood
+        # Drop extra redundant inner dot [5, 77, 22, 65, 47] (idx 11) and append right-bottom 木
+        strokes_by_code["deid"] = [v for i, v in enumerate(strokes_by_code["deid"]) if i != 11] + right_wood
     if "geid" in strokes_by_code and len(strokes_by_code["geid"]) == 12:
-        strokes_by_code["geid"] = strokes_by_code["geid"] + right_wood
+        # Drop extra redundant inner dot [5, 77, 22, 65, 47] (idx 10) and append right-bottom 木
+        strokes_by_code["geid"] = [v for i, v in enumerate(strokes_by_code["geid"]) if i != 10] + right_wood
     if "heid" in strokes_by_code and len(strokes_by_code["heid"]) == 15:
         map_y = lambda y: int(round(30 + (y - 29) * (42.0 / 53.0)))
-        heid_mid = [[v[0], v[1], map_y(v[2]), v[3], map_y(v[4]), v[5], v[6]] for v in strokes_by_code["heid"][6:15]]
+        heid_mid = [
+            [v[0], v[1], map_y(v[2]), v[3], map_y(v[4]), v[5], v[6]]
+            for i, v in enumerate(strokes_by_code["heid"][6:15]) if i != 7
+        ]
         strokes_by_code["heid"] = strokes_by_code["heid"][:6] + heid_mid + [
             [2, 63, 70, 63, 120, 1, 3], [1, 7, 84, 120, 84, 1, 3],
             [3, 63, 84, 7, 117, 2, 0], [4, 63, 84, 120, 117, 2, 0],

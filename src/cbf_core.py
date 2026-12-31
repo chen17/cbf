@@ -182,7 +182,7 @@ def decode_scg_strokes(raw_recs: List[List[int]]) -> List[Stroke]:
                     return 32  # Stops on bottom bar
         return 0
 
-    for rec in raw_recs:
+    for raw_idx, rec in enumerate(raw_recs):
         ret_ip, x1, y1, x2, y2, dh, par = rec
         fx1, fy1, fx2, fy2 = float(x1), float(y1), float(x2), float(y2)
 
@@ -221,17 +221,23 @@ def decode_scg_strokes(raw_recs: List[List[int]]) -> List[Stroke]:
                     kind="shu",
                 ))
             elif par == 0x1AD6:
-                # ST0504: 橫折鉤 right vertical leg curving gently inward + left hook (分/刀/力/乃)
+                # ST0504: 橫折鉤 — JBMM only draws the upper straight stem; recover true bottom y2
+                # from the immediately preceding DTWC (0x1F87) or ST0904 (0x1DD3) record!
                 a1 = _find_corner_a1(fx1, yt)
                 if a1 == 0:
                     a1 = 22
-                x_bot = max(0.0, fx1 - min(1.5, (yb - yt) * 0.14))
+                yb_full = yb
+                if raw_idx > 0:
+                    prev = raw_recs[raw_idx - 1]
+                    if prev[0] in (0x1F87, 0x1DD3) and prev[3] == x1 and float(prev[4]) > yb_full:
+                        yb_full = float(prev[4])
+                x_bot = max(0.0, fx1 - min(2.2, (yb_full - yt) * 0.16))
                 strokes.append(Stroke(
                     stype=2, a1=a1, a2=4, a1_opt=0, a2_opt=0,
                     pts=[
                         (_sx(fx1), _sy(yt)),
-                        (_sx(fx1), _sy(yt * 0.42 + yb * 0.58)),
-                        (_sx(x_bot), _sy(yb)),
+                        (_sx(fx1), _sy(yt * 0.42 + yb_full * 0.58)),
+                        (_sx(x_bot), _sy(yb_full)),
                     ],
                     kind="curve",
                 ))

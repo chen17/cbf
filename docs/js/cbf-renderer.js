@@ -144,10 +144,19 @@ export function decodeSCGStrokes(rawRecs) {
       } else if (par === 0x1AD6) {
         let a1 = findCornerA1(fx1, yt);
         if (a1 === 0) a1 = 22;
-        const xBot = Math.max(0.0, fx1 - Math.min(1.5, (yb - yt) * 0.14));
+        // ST0504 only calls JBMM for the upper straight stem; the true bottom y2
+        // of the curved leg + hook is carried in the immediately preceding DTWC/ST0904 record!
+        let ybFull = yb;
+        if (rawIdx > 0) {
+          const prev = rawRecs[rawIdx - 1];
+          if ((prev[0] === 0x1F87 || prev[0] === 0x1DD3) && prev[3] === x1 && prev[4] > ybFull) {
+            ybFull = +prev[4];
+          }
+        }
+        const xBot = Math.max(0.0, fx1 - Math.min(2.2, (ybFull - yt) * 0.16));
         strokes.push({
           stype: 2, a1, a2: 4, kind: 'curve', label, rawIdx, raw: rec,
-          pts: [[sx24(fx1), sy24(yt)], [sx24(fx1), sy24(yt * 0.42 + yb * 0.58)], [sx24(xBot), sy24(yb)]],
+          pts: [[sx24(fx1), sy24(yt)], [sx24(fx1), sy24(yt * 0.42 + ybFull * 0.58)], [sx24(xBot), sy24(ybFull)]],
         });
       } else if (par === 0x198A) {
         strokes.push({
