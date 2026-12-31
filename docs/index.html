@@ -23,12 +23,12 @@
     </nav>
 
     <div class="topbar-right">
-      <div class="engine-switch" title="切換字形引擎世代">
-        <button class="engine-btn active" data-engine="cgb2000" id="btn-eng-cgb">
-          <span class="engine-dot" id="dot-cgb"></span>2000 CGB
+      <div class="engine-switch" title="切換朱邦復字形產生器引擎世代">
+        <button class="engine-btn active" data-engine="cgb2000" id="btn-eng-cgb" title="2000 CGB (Character Generator B / CGB.EXE)：2000 年高精度 128×128 向量字形產生器">
+          <span class="engine-dot" id="dot-cgb"></span>2000 CGB <small style="opacity:.72;font-weight:500;">128×128</small>
         </button>
-        <button class="engine-btn" data-engine="scg1992" id="btn-eng-scg">
-          <span class="engine-dot" id="dot-scg"></span>1992 SCG
+        <button class="engine-btn" data-engine="scg1992" id="btn-eng-scg" title="1992 SCG (Small Character Generator / SCG.EXE)：1992 年隨書原版 24×24 小字庫產生器">
+          <span class="engine-dot" id="dot-scg"></span>1992 SCG <small style="opacity:.72;font-weight:500;">24×24</small>
         </button>
       </div>
       <button class="exe-btn" id="btn-open-exe">
@@ -45,6 +45,20 @@
         <a href="https://github.com/chen17/cbf" target="_blank" rel="noopener">GitHub 專案 (25 套 TTF)</a>
       </div>
     </div>
+
+    <details class="engine-guide">
+      <summary>💡 <strong>SCG</strong> 與 <strong>CGB</strong> 是什麼？（點此展開引擎對照說明）</summary>
+      <div class="engine-guide-grid">
+        <div>
+          <strong>1992 SCG</strong>（<code>SCG.EXE</code> — <em>Small Character Generator</em> 小字庫產生器）<br />
+          朱邦復先生 1992 年《倉頡輸入法與中文字形產生器》隨書原版 DOS 程式（<code>scg.zip</code>）。僅用約 82 KB 字根基因資料，以 24×24 網格即時拼合 18,617 個繁體漢字與 94 個 ASCII 字元。
+        </div>
+        <div>
+          <strong>2000 CGB</strong>（<code>CGB.EXE</code> — <em>Character Generator B</em> 高精度字形產生器）<br />
+          朱邦復先生 2000 年升級版向量字形引擎（收錄於 <code>testfont2010.zip</code>）。座標精度提升至 128×128，內建完整 <code>BG</code> 字身資料庫與 11 類語意向量筆畫，可縮放輸出 24~120px 點陣與高精度五體字形。
+        </div>
+      </div>
+    </details>
 
     <!-- ==================== TAB 1: STUDIO ==================== -->
     <section class="tab-panel active" id="tab-studio">

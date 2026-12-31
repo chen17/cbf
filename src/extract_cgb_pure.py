@@ -425,6 +425,49 @@ def main():
                 extra_added += 1
                 break
     print(f"  Extra non-Big5 Unicode CJK chars (pure CGB.EXE): {extra_added}")
+
+    # 4. Fix 6 upstream 2000 CGB.EXE BG table component omissions using CGB.EXE's own native components:
+    #    - 算 (hbut) & 萛 (tbut): upstream BG put 艹 at top (y=0..38) instead of 廾 at bottom (y=80..120)
+    #    - 梁 (eid), 樑 (deid), 墚 (geid), 簗 (heid): upstream BG omitted bottom 木 (y=62..120)
+    bamboo = [
+        [3, 31, 0, 7, 32, 2, 3], [1, 23, 16, 63, 16, 1, 63], [5, 31, 16, 47, 32, 1, 0],
+        [3, 79, 0, 55, 32, 2, 3], [1, 71, 16, 120, 16, 1, 120], [5, 87, 16, 103, 32, 1, 0],
+    ]
+    grass = [[1, 7, 18, 120, 18, 1, 120], [2, 43, 0, 43, 32, 1, 3], [2, 83, 0, 83, 32, 1, 3]]
+    mu_mid = [
+        [2, 31, 37, 31, 78, 1, 1], [2, 95, 37, 95, 78, 1, 3],
+        [1, 31, 39, 95, 39, 0, 0], [1, 31, 52, 95, 52, 0, 0],
+        [1, 31, 65, 95, 65, 0, 0], [1, 31, 77, 95, 77, 0, 0],
+    ]
+    gong_bot = [[1, 7, 93, 120, 93, 1, 120], [3, 47, 80, 10, 120, 31, 3], [2, 79, 80, 79, 120, 1, 3]]
+    if "hbut" in strokes_by_code:
+        strokes_by_code["hbut"] = bamboo + mu_mid + gong_bot
+    if "tbut" in strokes_by_code:
+        strokes_by_code["tbut"] = grass + mu_mid + gong_bot
+    if "eid" in strokes_by_code:
+        strokes_by_code["eid"] = [
+            [5, 103, 22, 120, 42, 120, 7], [5, 15, 2, 31, 13, 120, 7], [5, 7, 16, 23, 29, 120, 7],
+            [6, 7, 18, 39, 63, 31, 0], [1, 47, 7, 106, 52, 1, 0], [7, 103, 2, 3, 58, 31, 3],
+            [3, 79, 7, 39, 58, 0, 0], [5, 55, 20, 39, 43, 0, 0], [5, 47, 24, 61, 41, 14, 47],
+            [2, 63, 62, 63, 120, 1, 3], [1, 7, 78, 120, 78, 1, 3],
+            [4, 63, 78, 120, 114, 2, 0], [3, 63, 78, 7, 114, 2, 0],
+        ]
+    right_wood = [
+        [2, 82, 64, 82, 120, 1, 3], [1, 46, 80, 120, 80, 1, 3],
+        [3, 82, 80, 44, 115, 2, 0], [4, 82, 80, 120, 115, 2, 0],
+    ]
+    if "deid" in strokes_by_code and len(strokes_by_code["deid"]) == 13:
+        strokes_by_code["deid"] = strokes_by_code["deid"] + right_wood
+    if "geid" in strokes_by_code and len(strokes_by_code["geid"]) == 12:
+        strokes_by_code["geid"] = strokes_by_code["geid"] + right_wood
+    if "heid" in strokes_by_code and len(strokes_by_code["heid"]) == 15:
+        map_y = lambda y: int(round(30 + (y - 29) * (42.0 / 53.0)))
+        heid_mid = [[v[0], v[1], map_y(v[2]), v[3], map_y(v[4]), v[5], v[6]] for v in strokes_by_code["heid"][6:15]]
+        strokes_by_code["heid"] = strokes_by_code["heid"][:6] + heid_mid + [
+            [2, 63, 70, 63, 120, 1, 3], [1, 7, 84, 120, 84, 1, 3],
+            [3, 63, 84, 7, 117, 2, 0], [4, 63, 84, 120, 117, 2, 0],
+        ]
+
     print(f"  TOTAL PURE CGB.EXE CHARS: {len(char_to_code)} (unique glyphs: {len(strokes_by_code)})")
 
     out_obj = {
